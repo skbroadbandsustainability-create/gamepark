@@ -132,6 +132,19 @@ window.Game = window.Game || {};
       }
     },
 
+    // 가상 조이스틱 (api.stick 결과)
+    stick: function (g, st, color) {
+      if (!st) return;
+      g.save();
+      g.globalAlpha = 0.35;
+      g.fillStyle = '#fff';
+      g.beginPath(); g.arc(st.sx, st.sy, 60, 0, Math.PI * 2); g.fill();
+      g.globalAlpha = 0.8;
+      g.fillStyle = color || '#fff';
+      g.beginPath(); g.arc(st.sx + st.x * 60, st.sy + st.y * 60, 26, 0, Math.PI * 2); g.fill();
+      g.restore();
+    },
+
     // 화면 가운데 큰 글씨
     bigText: function (g, text, x, y, size, color) {
       g.font = 'bold ' + size + 'px "Malgun Gothic", sans-serif';
