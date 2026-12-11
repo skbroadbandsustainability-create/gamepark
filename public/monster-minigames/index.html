@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#141a24">
+  <title>몬스터 미니게임</title>
+  <style>
+    html, body { margin: 0; height: 100%; overflow: hidden; background: #141a24; font-family: 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif;
+      user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; overscroll-behavior: none; }
+    a.mg-btn { text-decoration: none; }
+    #mg-root { position: fixed; inset: 0; background: #141a24; color: #eef3f8; overflow: auto; }
+    #mg-hub { max-width: 1100px; margin: 0 auto; padding: 18px 24px 40px; }
+    #mg-hub header { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+    #mg-hub h2 { margin: 0; font-size: 26px; }
+    #mg-hub h3 { margin: 22px 0 10px; font-size: 18px; color: #9fd4ff; }
+    #mg-hub h3 small { font-size: 13px; font-weight: normal; color: #9fb2c8; margin-left: 8px; }
+    .mg-sub { font-size: 12px; color: #ffb38a; }
+    .mg-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px; }
+    .mg-card { position: relative; padding: 10px 12px; background: #243042; border: 2px solid #3b4b60; border-radius: 6px; cursor: pointer; }
+    .mg-card:hover { border-color: #9fd4ff; background: #2b3a50; }
+    .mg-card b { font-size: 16px; }
+    .mg-card .mg-ppl { position: absolute; top: 10px; right: 10px; font-size: 12px; color: #9fd4ff; }
+    .mg-card p { margin: 6px 0 4px; font-size: 12px; color: #b8c6d8; line-height: 1.45; }
+    .mg-card em { font-style: normal; font-size: 12px; color: #ffe066; }
+    .mg-card em.soon { color: #7d8aa0; }
+    .mg-card.locked { opacity: 0.5; cursor: default; }
+    .mg-card.locked:hover { border-color: #3b4b60; background: #243042; }
+    .mg-btn { font: inherit; font-size: 14px; padding: 7px 14px; color: #fff; background: #3b4b60; border: 0; border-radius: 4px; cursor: pointer; }
+    .mg-btn:hover { background: #4f6480; }
+    .mg-btn.on { background: #3f8f5a; }
+    .mg-btn.mg-go { background: #3f8f5a; }
+    .mg-btn.mg-go:hover { background: #4fa86c; }
+    #mg-detail, #mg-result { position: fixed; inset: 0; z-index: 2; display: flex; align-items: center; justify-content: center; background: rgba(0,0,0,0.55); }
+    .mg-box { width: min(520px, calc(100vw - 40px)); padding: 20px 24px; background: #1d2633; border: 1px solid #4a5d78; border-radius: 8px; text-align: center; }
+    .mg-box h2 { margin: 0 0 10px; font-size: 26px; color: #ffe066; }
+    .mg-box p { margin: 6px 0; font-size: 15px; }
+    .mg-ctl { color: #b8c6d8; font-size: 14px !important; }
+    .mg-new { color: #ffe066; font-weight: bold; }
+    .mg-ppl-pick { display: flex; justify-content: center; align-items: center; gap: 6px; margin: 12px 0 8px; }
+    #mg-keys { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+    .mg-key { display: inline-flex; align-items: center; gap: 6px; padding: 4px 9px; border: 2px solid; border-radius: 4px; font-size: 13px; }
+    .mg-key i { width: 10px; height: 10px; border-radius: 2px; }
+    .mg-actions { display: flex; justify-content: center; gap: 10px; margin-top: 16px; }
+    #mg-play { display: flex; flex-direction: column; align-items: center; height: 100%; }
+    #mg-play[hidden] { display: none; }
+    #mg-bar { width: 100%; height: 40px; flex: none; display: flex; align-items: center; gap: 16px; padding: 0 16px; box-sizing: border-box; background: #0e131b; font-size: 14px; }
+    #mg-bar span { color: #9fb2c8; }
+    #mg-bar .mg-esc { margin-left: auto; }
+    #mg-stage { position: relative; }
+    #mg-canvas { display: block; width: 100%; height: 100%; background: #000; touch-action: none; }
+    #mg-touch { position: absolute; inset: 0; pointer-events: none; }
+    .mg-tbtn { position: absolute; box-sizing: border-box; display: flex; align-items: center; justify-content: center; pointer-events: auto; touch-action: none;
+      border: 4px solid #fff; border-radius: 14px; background: rgba(255,255,255,0.12); color: #fff; font-size: 22px; font-weight: bold; text-shadow: 0 1px 3px #000; }
+    .mg-tbtn.on { background: rgba(255,255,255,0.45); }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body>
+  <div id="mg-root"></div>
+
+  <!-- 순서가 중요: 데이터 → 그리기 → 공통 틀 → 게임들 → 시작 -->
+  <script src="js/monsters.js"></script>
+  <script src="js/data.js"></script>
+  <script src="js/draw.js"></script>
+  <script src="js/core.js"></script>
+  <script src="js/games/tower.js"></script>
+  <script src="js/games/whack.js"></script>
+  <script src="js/games/race.js"></script>
+  <script src="js/games/reaction.js"></script>
+  <script src="js/games/connect4.js"></script>
+  <script>Game.MiniGames.open();</script>
+</body>
+</html>

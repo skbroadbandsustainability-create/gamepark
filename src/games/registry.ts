@@ -41,6 +41,15 @@ export const GAMES: GameDef[] = [
     href: `${import.meta.env.BASE_URL}bug-robot/`,
   },
   {
+    id: 'monster-minigames',
+    title: '몬스터 미니게임',
+    emoji: '🐾',
+    description: '블록 몬스터들과 하는 미니게임 모음 (1인용 + 한 기기 2~4인용, 지금 5개 · 계속 추가 중)',
+    gradient: 'from-orange-300 to-sky-300',
+    status: 'ready',
+    href: `${import.meta.env.BASE_URL}monster-minigames/`,
+  },
+  {
     id: 'memory-match',
     title: '카드 짝맞추기',
     emoji: '🃏',
