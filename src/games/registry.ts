@@ -44,7 +44,7 @@ export const GAMES: GameDef[] = [
     id: 'monster-minigames',
     title: '몬스터 미니게임',
     emoji: '🐾',
-    description: '블록 몬스터들과 하는 미니게임 모음 (탁구, 달리기 경주, 4목 등 · 1인용 + 한 기기 2~4인용, 계속 추가 중)',
+    description: '블록 몬스터들과 하는 미니게임 11개 (탁구, 눈싸움, 낚시, 짝 맞추기 등 · 1인용 + 한 기기 2~4인용)',
     gradient: 'from-orange-300 to-sky-300',
     status: 'ready',
     href: `${import.meta.env.BASE_URL}monster-minigames/`,

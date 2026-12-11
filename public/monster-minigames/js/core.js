@@ -8,10 +8,13 @@
 //   api.down(code)          : 키를 누르고 있는지
 //   api.pressed(code)       : 이번 프레임에 키를 새로 눌렀는지
 //   api.clicks              : 이번 프레임의 마우스 클릭 [{x, y}] (캔버스 좌표)
-//   api.touches             : 지금 화면을 누르고 있는 손가락(또는 누른 마우스) 위치 [{x, y}] - 끌기 조작용
+//   api.touches             : 지금 화면을 누르고 있는 손가락(또는 누른 마우스) [{id, x, y, sx, sy}]
+//                             x, y 는 지금 위치, sx, sy 는 처음 누른 위치 (가상 조이스틱·밀기 조작용)
 //   api.mouse               : 마우스 위치 {x, y}
 //   api.touchButtons([{ code, label, color, x, y, w, h }])
 //                           : 터치 화면에서 보일 버튼 (캔버스 좌표). 누르면 그 키를 누른 것과 같다.
+//   api.stick(xMin, xMax)   : 처음 누른 위치(sx)가 xMin~xMax 안인 손가락을 가상 조이스틱으로 읽는다.
+//                             { x, y (-1~1), sx, sy } 또는 null. Game.MiniDraw.stick(g, st)로 그릴 수 있다.
 //   api.end(result)         : 게임 끝. result = { title, lines: [..], score(1인용 최고 기록용, 선택) }
 //   api.best()              : 1인용 최고 기록 (없으면 null)
 window.Game = window.Game || {};
@@ -93,13 +96,14 @@ window.Game = window.Game || {};
       e.preventDefault();
       var p = toCanvas(e);
       clicks.push(p);
-      pointers[e.pointerId] = p;
+      pointers[e.pointerId] = { id: e.pointerId, x: p.x, y: p.y, sx: p.x, sy: p.y };
       if (canvas.setPointerCapture) { try { canvas.setPointerCapture(e.pointerId); } catch { /* 무시 */ } }
       if (e.pointerType !== 'mouse') mouse = p;   // 터치하면 그 위치를 마우스 위치로
     });
     canvas.addEventListener('pointermove', function (e) {
       var p = toCanvas(e);
-      if (pointers[e.pointerId]) pointers[e.pointerId] = p;
+      var q = pointers[e.pointerId];
+      if (q) { q.x = p.x; q.y = p.y; }
       if (e.pointerType === 'mouse') mouse = p;
     });
     function release(e) { delete pointers[e.pointerId]; }
@@ -205,6 +209,19 @@ window.Game = window.Game || {};
       mouse: mouse,
       best: function () { return getBest(def.id); },
       touchButtons: function (list) { setTouchButtons(list); },
+      stick: function (xMin, xMax) {
+        var R = 60;   // 이만큼 끌면 최대
+        for (var i = 0; i < api.touches.length; i++) {
+          var t = api.touches[i];
+          if (t.sx < xMin || t.sx >= xMax) continue;
+          var dx = (t.x - t.sx) / R, dy = (t.y - t.sy) / R;
+          var len = Math.sqrt(dx * dx + dy * dy);
+          if (len > 1) { dx /= len; dy /= len; }
+          if (len < 0.15) { dx = 0; dy = 0; }   // 살짝 댄 것은 무시
+          return { x: dx, y: dy, sx: t.sx, sy: t.sy };
+        }
+        return null;
+      },
       isTouch: isTouch,
       end: function (result) { if (current && current.api === api) finish(result); }  // 이미 나간 게임이 늦게 끝나도 무시
     };
