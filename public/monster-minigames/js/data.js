@@ -56,6 +56,12 @@ GameData.minigames = {
     { id: 'oreCatch', name: '광석 받기 쟁탈', players: [2, 2], desc: '떨어지는 광석을 더 많이 받아요.', controls: 'P1 A D / P2 ← →' },
     { id: 'connect4', name: '수정 4목', players: [2, 2], desc: '번갈아 수정을 떨어뜨려 가로·세로·대각선으로 4개를 먼저 이으면 승리!',
       controls: 'P1 A D 고르고 S 놓기 / P2 ← → 고르고 ↓ 놓기 · 클릭·터치: 그 칸에 놓기',
-      settings: { cols: 7, rows: 6, connect: 4 } }
+      settings: { cols: 7, rows: 6, connect: 4 } },
+
+    // ---- 추가 게임 ----
+    { id: 'pingpong', name: '몬스터 탁구', players: [1, 2], desc: '라켓으로 공을 받아넘겨요. 1명이면 컴퓨터와, 2명이면 둘이서 대결! 먼저 7점을 내면 승리.',
+      controls: 'P1 W S / P2 ↑ ↓ · 터치: 내 쪽 화면을 위아래로 끌기',
+      settings: { winScore: 7, paddleH: 110, paddleSpeed: 520, ballSpeed: 380, speedUp: 1.06, maxBallSpeed: 900,
+        cpuSpeed: 330, cpuReaction: 0.12 } }
   ]
 };

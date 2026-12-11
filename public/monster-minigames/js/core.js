@@ -8,6 +8,7 @@
 //   api.down(code)          : 키를 누르고 있는지
 //   api.pressed(code)       : 이번 프레임에 키를 새로 눌렀는지
 //   api.clicks              : 이번 프레임의 마우스 클릭 [{x, y}] (캔버스 좌표)
+//   api.touches             : 지금 화면을 누르고 있는 손가락(또는 누른 마우스) 위치 [{x, y}] - 끌기 조작용
 //   api.mouse               : 마우스 위치 {x, y}
 //   api.touchButtons([{ code, label, color, x, y, w, h }])
 //                           : 터치 화면에서 보일 버튼 (캔버스 좌표). 누르면 그 키를 누른 것과 같다.
@@ -23,6 +24,7 @@ window.Game = window.Game || {};
   var root, hubEl, playEl, canvas, g, resultEl, detailEl;
   var current = null;     // { def, game, api, ended }
   var keysDown = {}, keysPressed = {}, clicks = [], mouse = { x: 0, y: 0 };
+  var pointers = {};   // 누르고 있는 손가락/마우스: pointerId -> {x, y}
   var running = false, lastTime = 0;
   var detailDef = null, detailPlayers = 2;
   var touchEl = null;
@@ -91,9 +93,18 @@ window.Game = window.Game || {};
       e.preventDefault();
       var p = toCanvas(e);
       clicks.push(p);
+      pointers[e.pointerId] = p;
+      if (canvas.setPointerCapture) { try { canvas.setPointerCapture(e.pointerId); } catch { /* 무시 */ } }
       if (e.pointerType !== 'mouse') mouse = p;   // 터치하면 그 위치를 마우스 위치로
     });
-    canvas.addEventListener('pointermove', function (e) { if (e.pointerType === 'mouse') mouse = toCanvas(e); });
+    canvas.addEventListener('pointermove', function (e) {
+      var p = toCanvas(e);
+      if (pointers[e.pointerId]) pointers[e.pointerId] = p;
+      if (e.pointerType === 'mouse') mouse = p;
+    });
+    function release(e) { delete pointers[e.pointerId]; }
+    canvas.addEventListener('pointerup', release);
+    canvas.addEventListener('pointercancel', release);
     canvas.addEventListener('contextmenu', function (e) { e.preventDefault(); });
     window.addEventListener('resize', fit);
   }
@@ -190,11 +201,12 @@ window.Game = window.Game || {};
       down: function (code) { return !!keysDown[code]; },
       pressed: function (code) { return !!keysPressed[code]; },
       clicks: [],
+      touches: [],
       mouse: mouse,
       best: function () { return getBest(def.id); },
       touchButtons: function (list) { setTouchButtons(list); },
       isTouch: isTouch,
-      end: function (result) { finish(result); }
+      end: function (result) { if (current && current.api === api) finish(result); }  // 이미 나간 게임이 늦게 끝나도 무시
     };
     current = { def: def, players: players, api: api, game: registry[def.id](api), ended: false };
   }
@@ -294,6 +306,7 @@ window.Game = window.Game || {};
     var api = current.api;
     api.clicks = clicks;
     api.mouse = mouse;
+    api.touches = Object.keys(pointers).map(function (k) { return pointers[k]; });
     if (!current.ended) current.game.update(dt);
     g.save();
     current.game.draw(g);
