@@ -1,0 +1,67 @@
+// 미니게임 목록과 설정값. 수치(시간, 속도, 점수)는 이 파일에서 조절한다.
+// 게임 코드는 js/games/ 에 있고, id가 같은 코드가 등록되면 목록에서 플레이할 수 있게 된다.
+// players: [최소, 최대] 인원. 1이면 1인용, 2 이상이면 한 키보드에서 같이 하는 다인용.
+// oneKey: true면 각자 키 하나만 쓴다 (keys.oneKey, 4명까지).
+window.GameData = window.GameData || {};
+
+GameData.minigames = {
+  // 다인용 키 배치. 이동형 게임은 P1/P2만 쓰고, 키 하나만 쓰는 게임은 oneKey로 4명까지.
+  keys: {
+    p1: { up: 'KeyW', down: 'KeyS', left: 'KeyA', right: 'KeyD', a: 'KeyF', b: 'KeyG', label: 'WASD · F/G' },
+    p2: { up: 'ArrowUp', down: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight', a: 'KeyK', b: 'KeyL', label: '방향키 · K/L' },
+    // 키 하나 게임 (경주, 반응속도 등): 키보드에 넓게 떨어진 키
+    oneKey: [
+      { code: 'KeyQ', label: 'Q' },
+      { code: 'KeyV', label: 'V' },
+      { code: 'KeyM', label: 'M' },
+      { code: 'KeyP', label: 'P' }
+    ]
+  },
+  // 플레이어 색 (P1~P4)
+  playerColors: ['#ff6b5a', '#4fa8ff', '#7ad65a', '#ffc94a'],
+  // 플레이어마다 맡는 몬스터 (1단계 모습으로 그림)
+  playerMonsters: ['fox', 'turtle', 'rabbit', 'cat'],
+
+  list: [
+    // ---- 1인용 ----
+    { id: 'tower', name: '블록 탑 쌓기', players: [1, 1], desc: '좌우로 움직이는 블록을 타이밍 맞춰 떨어뜨려 높이 쌓아요. 어긋난 부분은 잘려 나가요.',
+      controls: 'Space · 클릭 · 터치: 떨어뜨리기',
+      settings: { startWidth: 6, startSpeed: 5, speedUp: 0.35, maxSpeed: 16, perfectMargin: 0.12 } },
+    { id: 'cloudJump', name: '깡총이 구름점프', players: [1, 1], desc: '토끼가 발판을 밟고 위로위로 뛰어올라요.', controls: '← → 또는 A D' },
+    { id: 'mineRun', name: '광산 탈출 러너', players: [1, 1], desc: '꼼지가 무너지는 갱도를 달려요. 점프와 숙이기로 피해요.', controls: 'Space 점프 · ↓ 숙이기' },
+    { id: 'ballTarget', name: '몬스터볼 과녁', players: [1, 1], desc: '힘과 각도를 맞춰 공을 던져 과녁을 맞혀요.', controls: '↑↓ 각도 · Space 누르고 떼기' },
+    { id: 'memory', name: '몬스터 짝 맞추기', players: [1, 1], desc: '뒤집힌 카드에서 같은 몬스터 두 장을 찾아요.', controls: '클릭' },
+    { id: 'fishing', name: '물방이 낚시', players: [1, 1], desc: '게이지 타이밍을 맞춰 물고기를 낚아요.', controls: 'Space' },
+    { id: 'whack', name: '쏙쏙 꼼지', players: [1, 1], desc: '구멍에서 튀어나오는 꼼지를 콕! 깜냥이는 누르면 감점이에요.',
+      controls: '클릭 · 터치 (또는 숫자패드 1~9)',
+      settings: { duration: 30, holes: 9, startInterval: 0.9, endInterval: 0.45, startStay: 1.1, endStay: 0.55,
+        catChance: 0.18, hitScore: 10, catPenalty: 15 } },
+    { id: 'owlFlight', name: '솜뭉이 비행', players: [1, 1], desc: '부엉이가 나무 기둥 사이로 날아가요.', controls: 'Space 날갯짓' },
+    { id: 'pushBox', name: '상자 블록 밀기', players: [1, 1], desc: '상자를 목표 칸으로 밀어 넣는 퍼즐이에요.', controls: '방향키 · R 다시' },
+    { id: 'rhythmFeed', name: '박자 먹이주기', players: [1, 1], desc: '몬스터가 원하는 먹이를 박자에 맞춰 줘요.', controls: 'A S D F' },
+
+    // ---- 다인용 (한 키보드) ----
+    { id: 'race', name: '몬스터 달리기 경주', players: [2, 4], oneKey: true, desc: '자기 키를 마구 눌러 몬스터를 달리게 해요. 먼저 결승선에 닿으면 승리!',
+      controls: '각자 키 하나 연타 (Q / V / M / P) · 터치: 내 버튼 연타',
+      settings: { trackLength: 100, boostPerPress: 3.2, maxSpeed: 26, friction: 2.2 } },
+    { id: 'snowball', name: '눈송이 눈싸움', players: [2, 2], desc: '눈덩이를 던져 상대를 맞혀요.', controls: 'P1 WASD·F / P2 방향키·K' },
+    { id: 'paint', name: '블록 땅따먹기', players: [2, 4], desc: '바닥을 내 색으로 더 많이 칠해요.', controls: 'P1 WASD / P2 방향키' },
+    { id: 'sumo', name: '섬 밀어내기', players: [2, 2], desc: '작은 섬에서 상대를 밖으로 밀어내요.', controls: 'P1 WASD·F / P2 방향키·K' },
+    { id: 'lightTail', name: '빛의 꼬리', players: [2, 2], desc: '지나간 길이 벽이 돼요. 먼저 부딪히면 져요.', controls: 'P1 WASD / P2 방향키' },
+    { id: 'soccer', name: '몬스터볼 축구', players: [2, 2], desc: '위에서 보는 1:1 축구예요.', controls: 'P1 WASD·F / P2 방향키·K' },
+    { id: 'crumble', name: '무너지는 바닥', players: [2, 2], desc: '밟은 블록이 떨어져요. 끝까지 버티면 승리!', controls: 'P1 WASD / P2 방향키' },
+    { id: 'reaction', name: '반응속도 대결', players: [2, 4], oneKey: true, desc: '"지금!" 신호가 뜨면 누구보다 먼저 자기 키를 눌러요. 신호 전에 누르면 반칙!',
+      controls: '각자 키 하나 (Q / V / M / P) · 터치: 내 버튼',
+      settings: { winScore: 3, minWait: 1.5, maxWait: 4.5 } },
+    { id: 'oreCatch', name: '광석 받기 쟁탈', players: [2, 2], desc: '떨어지는 광석을 더 많이 받아요.', controls: 'P1 A D / P2 ← →' },
+    { id: 'connect4', name: '수정 4목', players: [2, 2], desc: '번갈아 수정을 떨어뜨려 가로·세로·대각선으로 4개를 먼저 이으면 승리!',
+      controls: 'P1 A D 고르고 S 놓기 / P2 ← → 고르고 ↓ 놓기 · 클릭·터치: 그 칸에 놓기',
+      settings: { cols: 7, rows: 6, connect: 4 } },
+
+    // ---- 추가 게임 ----
+    { id: 'pingpong', name: '몬스터 탁구', players: [1, 2], desc: '라켓으로 공을 받아넘겨요. 1명이면 컴퓨터와, 2명이면 둘이서 대결! 먼저 7점을 내면 승리.',
+      controls: 'P1 W S / P2 ↑ ↓ · 터치: 내 쪽 화면을 위아래로 끌기',
+      settings: { winScore: 7, paddleH: 110, paddleSpeed: 520, ballSpeed: 380, speedUp: 1.06, maxBallSpeed: 900,
+        cpuSpeed: 330, cpuReaction: 0.12 } }
+  ]
+};
