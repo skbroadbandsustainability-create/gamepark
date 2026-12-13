@@ -8,23 +8,46 @@
     var rabbit = { x: api.W / 2, y: api.H - 120, vy: -s.jumpSpeed, face: 1 };
     var clouds = [], camY = 0, topCloud = api.H - 60, best = 0, over = false, overT = 0, sparks = [];
 
-    function addCloud(y) {
-      var h = Math.max(0, -y) / 100;   // 높이(m)에 따라 어려워진다
-      var w = Math.max(s.minCloudW, s.cloudW - h * 0.4);
-      var c = { x: 40 + Math.random() * (api.W - 80 - w), y: y, w: w, type: 'normal', vx: 0, broken: false, spring: false };
-      var r = Math.random();
-      if (h > 20 && r < Math.min(0.3, h / 300)) c.type = 'break';
-      else if (h > 10 && r < Math.min(0.55, 0.2 + h / 300)) { c.type = 'move'; c.vx = (Math.random() < 0.5 ? -1 : 1) * (60 + Math.min(120, h)); }
-      if (c.type !== 'break' && Math.random() < s.springChance) c.spring = true;
+    // 구름은 '길 구름'과 '덤 구름'으로 나눈다.
+    // - 길 구름: 항상 밟고 튈 수 있는 구름(보통/움직이는). 바로 아래 길 구름에서 반드시 닿는 거리에만 만든다
+    //   (높이 차는 점프 높이의 70% 이하, 가로 거리도 제한) → 절대로 못 깨는 판이 생기지 않는다.
+    // - 덤 구름: 길 구름 사이에 가끔 끼우는 부서지는 구름. 밟으면 한 번은 튀어 주고 그다음에 무너진다.
+    var jumpH = s.jumpSpeed * s.jumpSpeed / (2 * s.gravity);   // 한 번 튀어 오르는 높이(px)
+    var lastX = api.W / 2, lastAmp = 0;   // 바로 아래 길 구름의 가운데와 흔들림 폭
+
+    function heightAt(y) { return Math.max(0, -y) / 100; }   // 높이(m)
+
+    function addPathCloud(y) {
+      var h = heightAt(y);
+      var w = Math.max(s.minCloudW, s.cloudW - h * 0.3);
+      var moving = h > 10 && Math.random() < Math.min(0.45, 0.15 + h / 400);
+      var amp = moving ? Math.min(s.moveRange, 40 + h) : 0;
+      // 움직이는 구름은 흔들리는 만큼 (바로 아래 구름이 움직였으면 그만큼도) 가로 거리를 줄인다
+      var reach = Math.max(60, s.maxReach - amp - lastAmp);
+      var cx = lastX + (Math.random() * 2 - 1) * reach;
+      cx = Math.max(40 + w / 2, Math.min(api.W - 40 - w / 2, cx));
+      var c = { x: cx - w / 2, y: y, w: w, type: moving ? 'move' : 'normal', broken: false, spring: false,
+        homeX: cx - w / 2, t: Math.random() * 6, amp: amp, speed: 0.8 + Math.min(0.8, h / 200) };
+      if (Math.random() < s.springChance) c.spring = true;
       clouds.push(c);
+      lastX = cx; lastAmp = amp;
     }
+
+    function addBonusCloud(y) {
+      var w = Math.max(s.minCloudW, s.cloudW - heightAt(y) * 0.3);
+      clouds.push({ x: 40 + Math.random() * (api.W - 80 - w), y: y, w: w, type: 'break', broken: false, spring: false, amp: 0 });
+    }
+
     // 처음 구름: 발밑에 하나 깔고 위로 채운다
-    clouds.push({ x: api.W / 2 - 60, y: api.H - 60, w: 120, type: 'normal', vx: 0, broken: false, spring: false });
+    clouds.push({ x: api.W / 2 - 60, y: api.H - 60, w: 120, type: 'normal', broken: false, spring: false, amp: 0 });
     function fill() {
       while (topCloud > camY - 200) {
-        var h = Math.max(0, -topCloud) / 100;
-        topCloud -= s.gapMin + Math.random() * (Math.min(s.gapMax, s.gapMin + 30 + h * 1.5) - s.gapMin);
-        addCloud(topCloud);
+        var h = heightAt(topCloud);
+        var maxGap = Math.min(jumpH * 0.7, s.gapMin + 30 + h * 1.2);
+        var gap = s.gapMin + Math.random() * Math.max(0, maxGap - s.gapMin);
+        if (h > 15 && Math.random() < Math.min(0.35, h / 250)) addBonusCloud(topCloud - gap / 2);
+        topCloud -= gap;
+        addPathCloud(topCloud);
       }
     }
     fill();
@@ -53,15 +76,16 @@
         rabbit.vy += s.gravity * dt;
         rabbit.y += rabbit.vy * dt;
         clouds.forEach(function (c) {
-          if (c.vx) { c.x += c.vx * dt; if (c.x < 10 || c.x + c.w > api.W - 10) c.vx = -c.vx; }
+          // 움직이는 구름: 제자리 근처에서만 좌우로 오간다 (멀리 가 버리지 않음)
+          if (c.amp && !c.broken) { c.t += dt * c.speed; c.x = Math.max(10, Math.min(api.W - 10 - c.w, c.homeX + Math.sin(c.t) * c.amp)); }
           // 떨어지는 중에 구름 윗면을 지나가면 밟은 것
           if (!c.broken && rabbit.vy > 0 && prevY <= c.y && rabbit.y >= c.y && rabbit.x > c.x - 12 && rabbit.x < c.x + c.w + 12) {
-            if (c.type === 'break') { c.broken = true; c.fall = 0; return; }   // 부서지는 구름은 밟으면 무너진다
+            if (c.type === 'break') { c.broken = true; c.fall = 0; }   // 부서지는 구름도 한 번은 튀어 주고 무너진다
             rabbit.y = c.y;
             rabbit.vy = -(c.spring && Math.abs(rabbit.x - (c.x + c.w / 2)) < 26 ? s.springSpeed : s.jumpSpeed);
             if (c.spring && rabbit.vy === -s.springSpeed) for (var i = 0; i < 8; i++) sparks.push({ x: rabbit.x + (Math.random() - 0.5) * 40, y: c.y - Math.random() * 20, t: 0.5 });
           }
-          if (c.broken) { c.fall += dt; c.y += 300 * dt; }
+          if (c.broken) { c.fall += dt; if (c.fall > 0.15) c.y += 300 * dt; }
         });
         // 화면은 위로만 따라 올라간다
         var target = rabbit.y - api.H * 0.45;
