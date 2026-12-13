@@ -13,7 +13,7 @@
 //   api.mouse               : 마우스 위치 {x, y}
 //   api.touchButtons([{ code, label, color, x, y, w, h }])
 //                           : 터치 화면에서 보일 버튼 (캔버스 좌표). 누르면 그 키를 누른 것과 같다.
-//   api.stick(xMin, xMax)   : 처음 누른 위치(sx)가 xMin~xMax 안인 손가락을 가상 조이스틱으로 읽는다.
+//   api.stick(xMin, xMax, [yMin, yMax]) : 처음 누른 위치(sx, sy)가 그 범위 안인 손가락을 가상 조이스틱으로 읽는다.
 //                             { x, y (-1~1), sx, sy } 또는 null. Game.MiniDraw.stick(g, st)로 그릴 수 있다.
 //   api.end(result)         : 게임 끝. result = { title, lines: [..], score(1인용 최고 기록용, 선택) }
 //   api.best()              : 1인용 최고 기록 (없으면 null)
@@ -209,11 +209,12 @@ window.Game = window.Game || {};
       mouse: mouse,
       best: function () { return getBest(def.id); },
       touchButtons: function (list) { setTouchButtons(list); },
-      stick: function (xMin, xMax) {
+      stick: function (xMin, xMax, yMin, yMax) {
         var R = 60;   // 이만큼 끌면 최대
         for (var i = 0; i < api.touches.length; i++) {
           var t = api.touches[i];
           if (t.sx < xMin || t.sx >= xMax) continue;
+          if (yMin !== undefined && (t.sy < yMin || t.sy >= yMax)) continue;
           var dx = (t.x - t.sx) / R, dy = (t.y - t.sy) / R;
           var len = Math.sqrt(dx * dx + dy * dy);
           if (len > 1) { dx /= len; dy /= len; }
