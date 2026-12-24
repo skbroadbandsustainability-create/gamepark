@@ -33,7 +33,7 @@
   key.shadow.radius = 5;
   key.shadow.normalBias = 0.04;
   var sc = key.shadow.camera;
-  sc.left = -5; sc.right = 5; sc.top = 5; sc.bottom = -6; sc.near = 1; sc.far = 20;
+  sc.left = -5; sc.right = 5; sc.top = 6; sc.bottom = -8; sc.near = 1; sc.far = 24;
   scene.add(key);
   var lamp = new THREE.DirectionalLight('#ffc58a', 0.28); lamp.position.set(8, 1, 3); scene.add(lamp);
   var rim = new THREE.DirectionalLight('#ffc4c4', 0.45); rim.position.set(-5, 4, -7); scene.add(rim);
@@ -44,30 +44,38 @@
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     renderer.setSize(w, h, false);
     camera.aspect = w / h;
-    camera.position.set(0, -0.1, 1.5 + Math.max(3.6 / tan, 2.45 / (tan * camera.aspect)));
+    // 얼굴을 크게 두고, 아래쪽에 공책과 손이 보일 만큼만 내려다본다
+    var far = 1.5 + Math.max(4.7 / tan, 2.75 / (tan * camera.aspect));
+    camera.position.set(0, -1.2 + far * 0.13, far);
+    camera.lookAt(0, -1.2, 0);
     camera.updateProjectionMatrix();
   }
   window.addEventListener('resize', resize);
   resize();
 
   // ---------- 상태 ----------
-  // x, y: 시선 (-1~1), smile: 미소 (0~1), tilt: 고개 기울기(도)
-  var now = { x: 0, y: 0, hx: 0, hy: 0, smile: 0.35, tilt: 0 };
-  var goal = { x: 0, y: 0, smile: 0.35, tilt: 0 };
-  var blinkAt = 1.5, blinkT = -1, nextMood = 5, pointed = false;
+  // x, y: 시선 (-1~1), smile: 미소 (0~1), tilt: 고개 기울기(도), bow: 공책으로 고개 숙인 정도 (0~1)
+  var now = { x: 0, y: 0, hx: 0, hy: 0, smile: 0.7, tilt: 0, bow: 0 };
+  var goal = { x: 0, y: 0, smile: 0.7, tilt: 0, bow: 0 };
+  var blinkAt = 1.5, blinkT = -1, nextMood = 2.5, pointed = false;
 
   function rand(a, b) { return a + Math.random() * (b - a); }
 
-  // 대부분 나를 바라보고, 가끔 내 공책을 내려다보거나 고개를 갸웃하며 웃는다
+  // 공책을 보며 필기하다가, 가끔 고개를 들어 나를 보고 다시 공부한다
   function pickMood(t) {
-    var r = Math.random();
-    if (r < 0.45) { goal = { x: 0, y: 0, smile: 0.35, tilt: rand(-1.5, 1.5) }; nextMood = t + rand(6, 11); }
-    else if (r < 0.7) { goal = { x: rand(-0.35, 0.35), y: 0.85, smile: 0.25, tilt: rand(-2, 2) }; nextMood = t + rand(2.5, 4.5); }
-    else { goal = { x: 0, y: 0, smile: 1, tilt: (Math.random() < 0.5 ? -1 : 1) * rand(5, 8) }; nextMood = t + rand(4, 7); }
+    if (goal.bow) {
+      var happy = Math.random() < 0.6;
+      goal = { x: 0, y: 0, smile: happy ? 1 : 0.4, tilt: happy ? (Math.random() < 0.5 ? -1 : 1) * rand(3, 7) : 0, bow: 0 };
+      nextMood = t + rand(3, 5);
+    } else {
+      goal = { x: -0.3, y: 1, smile: 0.2, tilt: rand(-3, 3), bow: 1 };
+      nextMood = t + rand(9, 16);
+    }
   }
 
   // 손가락이나 마우스를 움직이면 잠깐 그쪽을 본다
   function lookAt(ev) {
+    goal.bow = 0; goal.smile = 0.5; goal.tilt = 0;
     var b = $('boy').getBoundingClientRect();
     var size = Math.min(b.width, b.height);
     var c = function (v) { return Math.max(-1, Math.min(1, v)); };
@@ -81,18 +89,22 @@
   window.addEventListener('pointerdown', lookAt);
 
   // ---------- 그리기 ----------
+  var headY = buddy.head.position.y, headZ = buddy.head.position.z;
+
   function draw(t, open) {
     var breath = calm ? 0 : Math.sin(t * 1.5), sway = calm ? 0 : 1;
     // 눈이 먼저 움직이고 고개가 뒤따라 돈다. 가만히 있을 때도 아주 조금씩 움직인다
     buddy.head.rotation.set(
-      now.hy * 0.2 + breath * 0.006,
-      now.hx * 0.5 + sway * Math.sin(t * 0.43) * 0.07,
+      now.hy * 0.13 + now.bow * 0.17 + breath * 0.006,
+      now.hx * 0.5 + sway * Math.sin(t * 0.43) * 0.05,
       -now.tilt * Math.PI / 180
     );
-    buddy.root.position.y = breath * 0.02;
+    buddy.head.position.y = headY + breath * 0.02 - now.bow * 0.12;
+    buddy.head.position.z = headZ + now.bow * 0.25;
+    buddy.body.position.y = breath * 0.015;
     buddy.body.rotation.y = now.hx * 0.07;
     buddy.look(now.x, now.y);
-    buddy.paintFace(open, now.smile);
+    buddy.paintFace(open, now.smile, now.bow);
     renderer.render(scene, camera);
   }
 
@@ -102,7 +114,7 @@
     last = ms; clock += dt;
 
     if (clock > nextMood) {
-      if (pointed) { pointed = false; goal = { x: 0, y: 0, smile: 0.7, tilt: 0 }; nextMood = clock + 5; }
+      if (pointed) { pointed = false; goal = { x: 0, y: 0, smile: 0.7, tilt: 0, bow: 0 }; nextMood = clock + 2.5; }
       else pickMood(clock);
     }
     var ease = function (speed) { return 1 - Math.exp(-dt * speed); };
@@ -113,6 +125,10 @@
     now.smile += (goal.smile - now.smile) * ease(3);
     now.tilt += ((calm ? 0 : goal.tilt) - now.tilt) * ease(2);
 
+    now.bow += (goal.bow - now.bow) * ease(3);
+    var along = buddy.write(dt, now.bow);
+    if (goal.bow) goal.x = -0.1 - along * 0.35;             // 눈이 연필을 따라간다
+
     // 깜빡임 (가끔 두 번 연속)
     if (blinkT < 0 && clock > blinkAt) blinkT = 0;
     var shut = 0;
@@ -122,7 +138,7 @@
       if (shut <= 0) { shut = 0; blinkT = -1; blinkAt = clock + (Math.random() < 0.18 ? 0.15 : rand(2.5, 5.5)); }
     }
     // 아래를 볼 때와 웃을 때는 눈이 조금 가늘어진다
-    var open = (1 - Math.max(0, now.y) * 0.2 - now.smile * 0.1) * (1 - shut);
+    var open = (1 - Math.max(0, now.y) * 0.28 - now.smile * 0.1) * (1 - shut);
     draw(clock, open);
     requestAnimationFrame(frame);
   }

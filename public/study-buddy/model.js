@@ -98,8 +98,8 @@ window.BuddyModel = function () {
   var faceTex = canvasTexture(PX, PX);
   var lastFace = '';
 
-  function paintFace(open, smile) {
-    var key = open.toFixed(2) + '/' + smile.toFixed(2);
+  function paintFace(open, smile, bow) {
+    var key = open.toFixed(2) + '/' + smile.toFixed(2) + '/' + bow.toFixed(2);
     if (key === lastFace) return;
     lastFace = key;
     var g = faceTex.image.getContext('2d');
@@ -130,7 +130,8 @@ window.BuddyModel = function () {
       glow(side * 108, 100, 52, 30, 'rgba(255,125,115,1)', 0.22 + smile * 0.16);
       g.save(); g.scale(side, 1);
       // 눈썹
-      g.save(); g.translate(0, -smile * 4);
+      // 고개를 숙이면 화난 눈썹처럼 보여서 안쪽을 살짝 올린다
+      g.save(); g.translate(95, -38 - smile * 4); g.rotate(bow * 0.2); g.translate(-95, 38);
       fill('M142 -30 C120 -50 84 -52 48 -41 C43 -38 43 -30 47 -27 C78 -38 112 -39 142 -30Z', '#4a302b', 0.92);
       g.restore();
 
@@ -161,7 +162,7 @@ window.BuddyModel = function () {
     line('M' + -w + ' ' + y0 + ' C' + -w * 0.5 + ' ' + y1 + ' ' + w * 0.5 + ' ' + y1 + ' ' + w + ' ' + y0, '#a04a48', 4);
     faceTex.needsUpdate = true;
   }
-  paintFace(1, 0.35);
+  paintFace(1, 0.35, 0);
 
   var root = new THREE.Group(), head = new THREE.Group(), body = new THREE.Group();
   root.add(body, head);
@@ -365,10 +366,183 @@ window.BuddyModel = function () {
     }), shirt, true, true));
   });
 
+  // ---------- 책상과 공책 ----------
+  var desk = new THREE.Group();
+  root.add(desk);
+  var DESK = -4.75;
+  function box(w, h, dp, color, x, y, z, turn) {
+    var m = mesh(new THREE.BoxGeometry(w, h, dp), new THREE.MeshStandardMaterial({ color: color, roughness: 0.8 }), true, true);
+    m.position.set(x, y, z); m.rotation.y = turn || 0; desk.add(m); return m;
+  }
+  var woodTex = canvasTexture(1024, 512, function (g) {
+    g.fillStyle = '#a87455'; g.fillRect(0, 0, 1024, 512);
+    for (var i = 0; i < 90; i++) {
+      var y = rnd(0, 512), b = rnd(-14, 14);
+      g.strokeStyle = 'rgba(90,50,35,' + rnd(0.04, 0.16) + ')'; g.lineWidth = rnd(1, 4);
+      g.beginPath(); g.moveTo(0, y); g.bezierCurveTo(340, y + b, 680, y - b, 1024, y + b); g.stroke();
+    }
+  });
+  box(30, 0.3, 9, '#ffffff', 0, DESK - 0.15, 5.3).material.map = woodTex;
+  // 옆에 쌓아 둔 책
+  box(1.9, 0.34, 1.4, '#c9707a', 4.3, DESK + 0.17, 3.0, 0.25); box(1.78, 0.24, 1.42, '#fbf3e6', 4.33, DESK + 0.17, 3.02, 0.25);
+  box(1.7, 0.3, 1.25, '#6f97bd', 4.25, DESK + 0.49, 3.0, -0.12); box(1.58, 0.2, 1.27, '#fbf3e6', 4.28, DESK + 0.49, 3.02, -0.12);
+
+  // 공책: 가로 4, 세로 2.6. 그림 좌표는 공책 왼쪽 위 구석이 0,0
+  var NOTE = { x: -0.1, z: 3.25, w: 4, d: 2.6 }, NK = 256;
+  var noteTex = canvasTexture(NOTE.w * NK, 666);
+  var ink = noteTex.image.getContext('2d');
+  // 글씨 줄: 아이 쪽에서 볼 때 위에서 아래로, 왼쪽에서 오른쪽으로 쓴다 (화면에서는 반대로 보인다)
+  var ROWS = 7, rowZ = function (r) { return 4.1 - r * 0.24; }, X0 = -0.35, X1 = -1.75;
+  function squiggle(x) { return 0.045 * Math.sin(x * 47) + 0.03 * Math.sin(x * 83 + 1); }
+  function gap(x) { return Math.sin(x * 9.5) > 0.82; }    // 낱말 사이 띄어쓰기
+  function inkLine(from, to, z, seedX) {
+    ink.strokeStyle = '#4a4f66'; ink.lineWidth = 5; ink.lineCap = 'round'; ink.beginPath();
+    for (var x = from, pen = false; x >= to; x -= 0.012) {
+      if (gap(x + seedX)) { pen = false; continue; }
+      var px = (x - NOTE.x + NOTE.w / 2) * NK, py = (z + squiggle(x + seedX) - NOTE.z + NOTE.d / 2) * NK;
+      if (pen) ink.lineTo(px, py); else ink.moveTo(px, py);
+      pen = true;
+    }
+    ink.stroke();
+  }
+  function newPage() {
+    var w = ink.canvas.width, h = ink.canvas.height, i;
+    ink.fillStyle = '#fffdf6'; ink.fillRect(0, 0, w, h);
+    ink.strokeStyle = '#bcd3e6'; ink.lineWidth = 2.5;
+    for (i = 0; i < 10; i++) { var y = (4.18 - i * 0.24 - NOTE.z + NOTE.d / 2) * NK; ink.beginPath(); ink.moveTo(30, y); ink.lineTo(w - 30, y); ink.stroke(); }
+    var s = ink.createLinearGradient(w / 2 - 70, 0, w / 2 + 70, 0);
+    s.addColorStop(0, 'rgba(120,95,90,0)'); s.addColorStop(0.5, 'rgba(120,95,90,.4)'); s.addColorStop(1, 'rgba(120,95,90,0)');
+    ink.fillStyle = s; ink.fillRect(w / 2 - 70, 0, 140, h);
+    // 반대쪽 장에는 이미 써 둔 글이 있다
+    for (i = 0; i < 6; i++) inkLine(1.6, i === 5 ? 0.9 : 0.25, rowZ(i), i * 3.1);
+    noteTex.needsUpdate = true;
+  }
+  noteTex.generateMipmaps = true;                         // 비스듬히 봐도 글씨가 자글거리지 않게
+  noteTex.minFilter = THREE.LinearMipmapLinearFilter;
+  noteTex.anisotropy = 8;
+  newPage();
+  box(NOTE.w + 0.16, 0.05, NOTE.d + 0.14, '#5f8f86', NOTE.x, DESK + 0.025, NOTE.z);
+  function pageY(x) { var k = Math.abs(x - NOTE.x) / (NOTE.w / 2); return DESK + 0.07 + 0.13 * Math.sin(Math.min(1, k * 1.25 + 0.12) * Math.PI) * (1 - k * 0.5); }
+  var page = surface(60, 2, function (u, v) { var x = NOTE.x + (u - 0.5) * NOTE.w; return [x, pageY(x), NOTE.z + (v - 0.5) * NOTE.d]; }, [0, 0, 1]);
+  var puv = page.attributes.uv, pp = page.attributes.position;
+  for (d = 0; d < puv.count; d++) puv.setXY(d, (pp.getX(d) - NOTE.x) / NOTE.w + 0.5, 0.5 - (pp.getZ(d) - NOTE.z) / NOTE.d);
+  desk.add(mesh(page, new THREE.MeshStandardMaterial({ map: noteTex, roughness: 0.95, side: THREE.DoubleSide }), false, true));
+
+  // ---------- 팔과 손 ----------
+  var knitMat = new THREE.MeshStandardMaterial({ color: '#86a3cb', roughness: 0.95 });
+  var cuffMat = new THREE.MeshStandardMaterial({ color: '#5d78a4', roughness: 0.95 });
+  // 점들을 지나는, 굵기가 변하는 관 (양 끝은 둥글게 막는다)
+  function limb(points, r0, r1, mat) {
+    var c = new THREE.CatmullRomCurve3(points.map(function (p) { return new THREE.Vector3(p[0], p[1], p[2]); }));
+    var g = new THREE.TubeGeometry(c, 24, 1, 20), pos = g.attributes.position, v = new THREE.Vector3();
+    for (var i = 0; i <= 24; i++) for (var j = 0; j <= 20; j++) {
+      var n = i * 21 + j, o = c.getPointAt(i / 24);
+      v.fromBufferAttribute(pos, n).sub(o).multiplyScalar(mix(r0, r1, i / 24)).add(o);
+      pos.setXYZ(n, v.x, v.y, v.z);
+    }
+    g.computeVertexNormals();
+    var out = new THREE.Group();
+    out.add(mesh(g, mat, true, true));
+    [[0, r0], [1, r1]].forEach(function (e) {
+      var b = mesh(new THREE.SphereGeometry(e[1], 20, 14), mat, true, true);
+      b.position.copy(c.getPointAt(e[0])); out.add(b);
+    });
+    return out;
+  }
+
+  // 손목이 원점, 손끝이 +z. t는 엄지 쪽 방향(+1/-1)
+  function makeHand(t, holding) {
+    var h = new THREE.Group();
+    h.add(limb([[0, 0, -0.9], [0, 0, 0.2]], 0.24, 0.23, skinMat));
+    var palm = mesh(new THREE.SphereGeometry(1, 28, 20), skinMat, true, true);
+    palm.scale.set(0.36, holding ? 0.27 : 0.19, 0.42); palm.position.set(0, holding ? 0.02 : -0.04, 0.42); h.add(palm);
+    for (var i = 0; i < 4; i++) {                          // 0 검지 … 3 새끼
+      var x = t * (0.25 - i * 0.165), len = [0.92, 1, 0.93, 0.74][i];
+      h.add(holding
+        ? limb([[x, 0.12, 0.62], [x * 0.95 + t * 0.02, 0.13 - i * 0.03, 0.92 - i * 0.05], [x * 0.7 + t * 0.06, -0.12 - i * 0.02, 1.08 - i * 0.1], [x * 0.55 + t * 0.09, -0.27, 1.0 - i * 0.13]], 0.115, 0.085, skinMat)
+        : limb([[x, 0, 0.62], [x * 1.12, 0.03, 0.62 + 0.3 * len], [x * 1.2, -0.1, 0.62 + 0.66 * len]], 0.112, 0.082, skinMat));
+    }
+    h.add(holding
+      ? limb([[t * 0.24, -0.04, 0.3], [t * 0.4, -0.03, 0.62], [t * 0.27, -0.2, 0.96]], 0.13, 0.09, skinMat)
+      : limb([[t * 0.22, -0.06, 0.25], [t * 0.46, -0.08, 0.52], [t * 0.52, -0.12, 0.8]], 0.13, 0.09, skinMat));
+    return h;
+  }
+
+  var TIP = new THREE.Vector3(0.16, -0.44, 1.2);           // 손에서 본 연필심 위치
+  function makeArm(side) {
+    var arm = new THREE.Group(), hand = makeHand(-side, side < 0);
+    root.add(limb([[side * 2.75, -3.95, -0.35], [side * 3.4, -4.05, 0.3], [side * 3.55, -4.12, 1.2]], 0.8, 0.62, knitMat));
+    arm.add(limb([[0, 0, 0], [0, 0.02, 1.9]], 0.62, 0.42, knitMat));
+    var cuff = mesh(new THREE.CylinderGeometry(0.4, 0.44, 0.34, 28), cuffMat, true, true);
+    cuff.rotation.x = Math.PI / 2; cuff.position.set(0, 0.02, 2.05); arm.add(cuff);
+    var white = mesh(new THREE.CylinderGeometry(0.33, 0.35, 0.2, 28), shirt, true, true);
+    white.rotation.x = Math.PI / 2; white.position.set(0, 0.02, 2.24); arm.add(white);
+    arm.add(hand); root.add(arm);
+    return { side: side, arm: arm, hand: hand, elbow: new THREE.Vector3(side * 3.55, -4.12, 1.2) };
+  }
+  var writer = makeArm(-1), rest = makeArm(1);
+  rest.arm.position.copy(rest.elbow);
+  rest.arm.lookAt(1.1, -4.42, 3.3);
+  rest.hand.position.z = 2.25;
+
+  // 연필
+  var pencil = new THREE.Group(), PEN = [[0.0, 0.05, 0.0, 0.07, '#3a3a44'], [0.05, 0.26, 0.012, 0.065, '#f0cfa2'], [0.26, 1.75, 0.065, 0.065, '#f2b441'], [1.75, 1.85, 0.068, 0.068, '#c9ccd4'], [1.85, 2.0, 0.065, 0.06, '#ee8f94']];
+  PEN.forEach(function (q, i) {
+    var c = mesh(new THREE.CylinderGeometry(q[3], i ? q[2] : 0.002, q[1] - q[0], 12), new THREE.MeshStandardMaterial({ color: q[4], roughness: 0.6 }), true);
+    if (!i) c.scale.set(0.2, 1, 0.2);
+    c.position.y = (q[0] + q[1]) / 2; pencil.add(c);
+  });
+  pencil.position.copy(TIP);
+  pencil.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(0.12, 0.85, -0.42).normalize());
+  writer.hand.add(pencil);
+
+  // 연필심이 (x, y, z)에 오도록 팔을 움직인다
+  var MID = new THREE.Vector3(-1.05, 0, 3.4), aim = new THREE.Vector3(), tip = new THREE.Vector3();
+  function reach(x, y, z) {
+    var a = writer.arm;
+    a.position.set(writer.elbow.x + (x - MID.x) * 0.5, writer.elbow.y, writer.elbow.z + (z - MID.z) * 0.5);
+    aim.set(x, y, z);
+    writer.hand.position.set(0, 0, 2.3);
+    for (var i = 0; i < 4; i++) {                          // 몇 번 맞춰 가면 정확해진다
+      a.lookAt(aim);
+      a.updateMatrixWorld(true);
+      writer.hand.localToWorld(tip.copy(TIP));
+      aim.x += x - tip.x; aim.y += y - tip.y; aim.z += z - tip.z;
+      writer.hand.position.z += a.position.distanceTo(aim) - a.position.distanceTo(tip);
+      writer.hand.position.z = Math.max(1.9, Math.min(2.9, writer.hand.position.z));
+    }
+  }
+
+  var row = 0, penX = X0, lift = 1, pause = 0;
+  // busy(0~1)만큼 필기한다. 쉬는 동안에는 연필을 살짝 든다
+  function write(dt, busy) {
+    var working = busy > 0.75 && pause <= 0;
+    pause = Math.max(0, pause - dt);
+    if (working) {
+      var before = penX;
+      penX -= dt * 0.3;
+      inkLine(before, penX - 0.012, rowZ(row), row * 5.7);
+      noteTex.needsUpdate = true;
+      if (penX < X1) {
+        penX = X0; pause = 0.7;
+        if (++row >= ROWS) { row = 0; pause = 1.4; newPage(); }
+      }
+    }
+    var up = !working || gap(penX + row * 5.7) ? 1 : 0;
+    lift += (up - lift) * (1 - Math.exp(-dt * 14));
+    handX += (penX - handX) * (1 - Math.exp(-dt * 12));
+    handZ += (rowZ(row) + (working ? squiggle(penX + row * 5.7) : 0) - handZ) * (1 - Math.exp(-dt * 30));
+    reach(handX, pageY(handX) + lift * 0.1, handZ);
+    return (penX - X0) / (X1 - X0);                        // 줄에서 얼마나 썼는지 (눈이 따라간다)
+  }
+  var handX = penX, handZ = rowZ(0);
+  write(0, 0);
+
   return {
+    write: write,
     root: root, head: head, body: body, paintFace: paintFace,
     look: function (x, y) {
-      eyes.forEach(function (e) { e.look.rotation.set(y * 0.09, e.side * TURN + x * 0.13, 0); });
+      eyes.forEach(function (e) { e.look.rotation.set(y * 0.15, e.side * TURN + x * 0.13, 0); });
     }
   };
 };

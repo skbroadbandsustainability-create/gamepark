@@ -53,7 +53,7 @@ export const GAMES: GameDef[] = [
     id: 'study-buddy',
     title: '공부 친구',
     emoji: '📖',
-    description: '내가 공부하는 동안 화면 속 친구가 옆에서 지켜봐 줘요',
+    description: '화면 속 친구가 함께 공부하면서 가끔 나를 지켜봐 줘요',
     gradient: 'from-indigo-300 to-rose-300',
     status: 'ready',
     href: `${import.meta.env.BASE_URL}study-buddy/`,
