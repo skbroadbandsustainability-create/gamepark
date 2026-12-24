@@ -1,61 +1,54 @@
 // 공부 친구: 화면 속 남자아이가 나를 지켜본다.
-// 표정 값(눈 뜬 정도, 시선, 미소, 고개)을 목표값으로 부드럽게 옮기면서 매 프레임 그린다.
+// 모델은 model.js에 있고, 여기서는 표정 값(눈 뜬 정도, 시선, 미소, 고개)을 목표값으로 부드럽게 옮기면서 매 프레임 그린다.
 (function () {
   'use strict';
 
   var $ = function (id) { return document.getElementById(id); };
-  var EYE_X = 86, EYE_Y = 36;
   var calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-  // ---------- 눈 만들기 ----------
-  // 왼쪽/오른쪽 눈은 같은 모양을 좌우로 뒤집어 쓴다. (안쪽 눈꼬리가 -x)
-  function makeEye(name, side) {
-    $('eye' + name).setAttribute('transform', 'translate(' + side * EYE_X + ' ' + EYE_Y + ') scale(' + side * 1.14 + ' 1.14)');
-    $('eye' + name).innerHTML =
-      '<g clip-path="url(#eyeClip' + name + ')">' +
-        '<rect x="-60" y="-50" width="125" height="100" fill="#fffaf7"/>' +
-        '<g class="iris">' +
-          '<ellipse rx="29" ry="33" fill="#2b1613"/><ellipse rx="26.5" ry="30.5" fill="url(#iris)"/>' +
-          '<ellipse rx="12" ry="14.5" fill="#1c0d0c"/>' +
-          '<ellipse cy="17" rx="15" ry="8" fill="#ffc98c" opacity=".45"/>' +
-        '</g>' +
-        '<path class="shade" fill="none" stroke="#7a4a48" stroke-width="15" opacity=".25"/>' +
-        '<g class="iris">' +
-          '<ellipse cx="' + side * -9 + '" cy="-12" rx="8" ry="9.5" fill="#fff"/>' +
-          '<circle cx="' + side * 10 + '" cy="12" r="4" fill="#fff" opacity=".85"/>' +
-        '</g>' +
-      '</g>' +
-      '<path class="low" fill="none" stroke="#b8776a" stroke-width="2.6" stroke-linecap="round"/>' +
-      '<path class="lash" fill="#2c1917"/>' +
-      '<path class="fold" fill="none" stroke="#c08672" stroke-width="2.8" stroke-linecap="round"/>';
-    var g = $('eye' + name);
-    return {
-      side: side, shape: $('eyeShape' + name),
-      iris: g.querySelectorAll('.iris'), shade: g.querySelector('.shade'), low: g.querySelector('.low'),
-      lash: g.querySelector('.lash'), fold: g.querySelector('.fold')
-    };
+  // ---------- 3D 화면 ----------
+  var renderer;
+  try {
+    renderer = new THREE.WebGLRenderer({ canvas: $('boy'), antialias: true, alpha: true });
+  } catch (err) {
+    console.error(err);
+    $('sorry').hidden = false;
+    return;
   }
-  var eyes = [makeEye('L', -1), makeEye('R', 1)];
+  renderer.outputEncoding = THREE.sRGBEncoding;
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
-  function mix(a, b, t) { return a + (b - a) * t; }
+  var scene = new THREE.Scene();
+  var camera = new THREE.PerspectiveCamera(24, 1, 1, 60);
+  var buddy = window.BuddyModel();
+  scene.add(buddy.root);
 
-  function drawEye(e, open, smile, gx, gy) {
-    // 위 눈꺼풀 조절점: 감으면 아래로 내려온다
-    var u1 = mix(27, -34, open), u2 = mix(27, -42, open);
-    var l1 = mix(37, 30, smile), l2 = mix(35, 28, smile);
-    var up = 'C-32 ' + u1 + ' 20 ' + u2 + ' 47 5';
-    e.shape.setAttribute('d', 'M-43 15 ' + up + ' C36 ' + l2 + ' -16 ' + l1 + ' -43 15Z');
-    e.shade.setAttribute('d', 'M-30 ' + mix(18, -4, open) + ' C-12 ' + mix(26, -26, open) + ' 20 ' + mix(26, -30, open) + ' 50 5');
-    e.low.setAttribute('d', 'M38 ' + mix(15, 17, open) + ' C26 ' + l2 + ' -4 ' + (l1 - 2) + ' -22 ' + mix(23, 25, open));
-    e.low.setAttribute('opacity', open);
-    var t = mix(6, 10, open);
-    e.lash.setAttribute('d', 'M-45 17 ' + up + ' L59 ' + mix(6, -3, open) +
-      ' C52 ' + mix(1, -7, open) + ' 48 ' + mix(-1, -9, open) + ' 44 ' + mix(1, -11, open) +
-      ' C20 ' + (u2 - t + mix(4, 0, open)) + ' -28 ' + (u1 - t * 0.6) + ' -45 17Z');
-    e.fold.setAttribute('d', 'M-32 ' + mix(4, -15, open) + ' C-14 ' + mix(-2, -41, open) + ' 22 ' + mix(-4, -46, open) + ' 45 ' + mix(-9, -21, open));
-    e.fold.setAttribute('opacity', mix(0.35, 0.8, open));
-    e.iris.forEach(function (i) { i.setAttribute('transform', 'translate(' + (e.side * gx * 13) + ' ' + (gy * 9 - 1) + ')'); });
+  // 창가의 은은한 빛 + 앞쪽 큰 빛 + 오른쪽 스탠드의 따뜻한 빛 + 뒤쪽 노을빛 테두리
+  scene.add(new THREE.HemisphereLight('#fff1ee', '#d8b0a8', 0.72));
+  var key = new THREE.DirectionalLight('#fff6ee', 0.62);
+  key.position.set(-3, 5, 9);
+  key.castShadow = true;
+  key.shadow.mapSize.set(2048, 2048);
+  key.shadow.radius = 5;
+  key.shadow.normalBias = 0.04;
+  var sc = key.shadow.camera;
+  sc.left = -5; sc.right = 5; sc.top = 5; sc.bottom = -6; sc.near = 1; sc.far = 20;
+  scene.add(key);
+  var lamp = new THREE.DirectionalLight('#ffc58a', 0.28); lamp.position.set(8, 1, 3); scene.add(lamp);
+  var rim = new THREE.DirectionalLight('#ffc4c4', 0.45); rim.position.set(-5, 4, -7); scene.add(rim);
+
+  // 화면 비율이 어떻든 얼굴이 다 보이게 카메라 거리를 맞춘다
+  function resize() {
+    var w = window.innerWidth, h = window.innerHeight, tan = Math.tan(camera.fov * Math.PI / 360);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setSize(w, h, false);
+    camera.aspect = w / h;
+    camera.position.set(0, -0.1, 1.5 + Math.max(3.6 / tan, 2.45 / (tan * camera.aspect)));
+    camera.updateProjectionMatrix();
   }
+  window.addEventListener('resize', resize);
+  resize();
 
   // ---------- 상태 ----------
   // x, y: 시선 (-1~1), smile: 미소 (0~1), tilt: 고개 기울기(도)
@@ -70,7 +63,7 @@
     var r = Math.random();
     if (r < 0.45) { goal = { x: 0, y: 0, smile: 0.35, tilt: rand(-1.5, 1.5) }; nextMood = t + rand(6, 11); }
     else if (r < 0.7) { goal = { x: rand(-0.35, 0.35), y: 0.85, smile: 0.25, tilt: rand(-2, 2) }; nextMood = t + rand(2.5, 4.5); }
-    else { goal = { x: 0, y: 0, smile: 1, tilt: (Math.random() < 0.5 ? -1 : 1) * rand(3, 5) }; nextMood = t + rand(4, 7); }
+    else { goal = { x: 0, y: 0, smile: 1, tilt: (Math.random() < 0.5 ? -1 : 1) * rand(5, 8) }; nextMood = t + rand(4, 7); }
   }
 
   // 손가락이나 마우스를 움직이면 잠깐 그쪽을 본다
@@ -88,27 +81,19 @@
   window.addEventListener('pointerdown', lookAt);
 
   // ---------- 그리기 ----------
-  function move(id, x, y) { $(id).setAttribute('transform', 'translate(' + x.toFixed(2) + ' ' + y.toFixed(2) + ')'); }
-
   function draw(t, open) {
-    var breath = calm ? 0 : Math.sin(t * 1.5);
-    var hx = now.hx, hy = now.hy;
-    $('body').setAttribute('transform', 'translate(0 ' + (breath * 2.2).toFixed(2) + ')');
-    $('head').setAttribute('transform', 'translate(' + (hx * 5).toFixed(2) + ' ' + (hy * 7 + breath * 3).toFixed(2) + ') rotate(' + now.tilt.toFixed(2) + ' 0 230)');
-    // 앞에 있는 것일수록 많이 움직여서 얼굴이 살짝 돌아간 것처럼 보이게 한다
-    move('backHair', -hx * 6, -hy * 3);
-    move('ears', -hx * 5, -hy * 4);
-    move('features', hx * 11, hy * 8);
-    move('nose', hx * 4, hy * 3);
-    move('frontHair', hx * 6, hy * 5);
-    move('hairShadow', hx * 6, hy * 5 + 13);
-    move('brows', hx * 11, hy * 8 - now.smile * 4);
-    eyes.forEach(function (e) { drawEye(e, open, now.smile, now.x, now.y); });
-
-    var s = now.smile, w = 25 + s * 13;
-    $('mouth').setAttribute('d', 'M' + -w + ' ' + (155 - s * 6) + ' C' + -w * 0.5 + ' ' + (160 + s * 6) + ' ' + w * 0.5 + ' ' + (160 + s * 6) + ' ' + w + ' ' + (155 - s * 6));
-    $('lipLow').setAttribute('d', 'M-11 ' + (174 + s * 3) + ' Q0 ' + (178 + s * 3) + ' 11 ' + (174 + s * 3));
-    document.querySelectorAll('.blush').forEach(function (b) { b.setAttribute('opacity', 0.55 + s * 0.45); });
+    var breath = calm ? 0 : Math.sin(t * 1.5), sway = calm ? 0 : 1;
+    // 눈이 먼저 움직이고 고개가 뒤따라 돈다. 가만히 있을 때도 아주 조금씩 움직인다
+    buddy.head.rotation.set(
+      now.hy * 0.2 + breath * 0.006,
+      now.hx * 0.5 + sway * Math.sin(t * 0.43) * 0.07,
+      -now.tilt * Math.PI / 180
+    );
+    buddy.root.position.y = breath * 0.02;
+    buddy.body.rotation.y = now.hx * 0.07;
+    buddy.look(now.x, now.y);
+    buddy.paintFace(open, now.smile);
+    renderer.render(scene, camera);
   }
 
   var clock = 0, last = 0;
