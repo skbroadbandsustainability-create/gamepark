@@ -21,7 +21,7 @@ NK.View = (function () {
   const sun = new THREE.DirectionalLight(0xfff2dc, 0.48); sun.position.set(6, 14, 10); scene.add(sun);
   let grp = null, A = {}, time = 0, shake = 0, mode = 'stage', stageM = null, ride = false, bossFight = false;
   const parts = [], floats = document.getElementById('floats');
-  const base = { player: [-1.7, 3.1], buddy: [1.7, 2.7], enemy: [0, -3.4] };
+  const base = { player: [-1.9, 3.1], buddy: [0.5, 2.7], enemy: [1.2, -3.4] };
 
   function reset(area) {
     if (grp) { scene.remove(grp); grp.traverse((o) => { if (o.userData.own) { o.geometry.dispose(); o.material.dispose(); } }); }
@@ -39,17 +39,18 @@ NK.View = (function () {
   // ---------- 전투 ----------
   function battle(area, b) {
     mode = 'battle'; ride = false; bossFight = b.S.boss; stageM = null; reset(area);
-    A = { player: M.keeper(), buddy: M.monster(b.buddy().sp, 1.3), enemy: M.monster(b.S.enemy.sp, b.S.boss ? 2.1 : 1.7) };
+    A = { player: M.keeper(), buddy: M.monster(b.buddy().sp, 1.3, b.buddy().ref.shiny), enemy: M.monster(b.S.enemy.sp, b.S.boss ? 2.1 : 1.7, b.S.enemy.shiny) };
     A.player.scale = 1.35; A.player.root.scale.setScalar(1.35);
     Object.keys(A).forEach((k) => { grp.add(A[k].root); home(k); });
   }
   function home(k) {
     const m = A[k], p = base[k];
     m.root.position.set(p[0], 0, p[1]); m.root.rotation.set(0, k === 'enemy' ? 0 : Math.PI - p[0] * 0.12, 0); m.root.visible = true; m.root.scale.setScalar(m.scale); m.pose = '';
-    if (ride && k !== 'enemy') { m.root.position.set(0, k === 'player' ? A.buddy.seat * A.buddy.scale - 0.55 : 0, 2.9 - (k === 'player' ? (A.buddy.seatZ || 0) * A.buddy.scale : 0)); m.root.rotation.y = Math.PI; if (k === 'player') { m.pose = 'ride'; m.shadow.visible = false; } }
+    if (m.sprite) { m.face = k === 'enemy' ? -1 : 1; m.view = k === 'enemy' ? 1 : -1; }
+    if (ride && k !== 'enemy') { m.root.position.set(0, 0, 2.9); m.root.rotation.y = Math.PI; if (k === 'player') { A.buddy.root.position.set(0, 0, 2.9); A.buddy.face = 1; M.seatPos(A.buddy, camera, m.root.position); m.pose = 'ride'; m.shadow.visible = false; } }
     else m.shadow.visible = true;
   }
-  function swapBuddy(sp) { grp.remove(A.buddy.root); A.buddy = M.monster(sp, 1.3); grp.add(A.buddy.root); home('buddy'); }
+  function swapBuddy(sp, shiny) { grp.remove(A.buddy.root); A.buddy = M.monster(sp, 1.3, shiny); grp.add(A.buddy.root); home('buddy'); }
   const who = (w) => (w === 'pair' ? ['buddy', 'player'] : [w]);
   const mid = (w) => { const m = A[w === 'pair' ? 'buddy' : w], p = m.root.position.clone(); p.y += (m.human ? 0.9 : 1) * m.scale; return p; };
 
@@ -99,7 +100,7 @@ NK.View = (function () {
     else if (e.t === 'rage') { burst(mid('enemy'), 0xff3d3d, 30, 4, 2); shake = 0.3; await run(0.3); }
     else if (e.t === 'mount') { ride = true; home('player'); home('buddy'); burst(mid('buddy'), 0xffe07a, 40, 4, 2); ui.sync(e.s); ui.banner('함께 가자!', b.buddy().el); await run(0.8); }
     else if (e.t === 'dismount') { ride = false; home('player'); home('buddy'); ui.sync(e.s); await run(0.25); }
-    else if (e.t === 'swap') { swapBuddy(b.buddy().sp); burst(mid('buddy'), 0xffffff, 20, 2.5); ui.sync(e.s); await run(0.3); }
+    else if (e.t === 'swap') { swapBuddy(b.buddy().sp, b.buddy().ref.shiny); burst(mid('buddy'), 0xffffff, 20, 2.5); ui.sync(e.s); await run(0.3); }
     else if (e.t === 'ult') {
       ui.banner('필살기! ' + e.name, e.el, true);
       const r = A.buddy.root, p = A.player.root, py = p.position.y;
@@ -116,20 +117,20 @@ NK.View = (function () {
   function show(m) { if (stageM) grp.remove(stageM.root); stageM = m; if (m) grp.add(m.root); }
   function title(sps) {
     stage();
-    const list = [M.keeper()].concat(sps.map((s) => M.monster(s, 1.25))), xs = [0, -2.1, 2.1, -4.2, 4.2];
+    const list = [M.keeper()].concat(sps.map((s) => M.monster(s, 1.25))), xs = [0, -2, 2, -4.5, 4.5];
     list.forEach((m, i) => { m.root.position.set(xs[i], 0, i ? -0.4 - (i > 2 ? 1.1 : 0) : 0.8); m.root.rotation.y = -xs[i] * 0.09; grp.add(m.root); A['t' + i] = m; }); mode = 'title';
   }
-  async function hatch(sp, star) {
-    show(M.egg(sp, star)); const e = stageM.egg, c = elc(D.species[sp].el);
+  async function hatch(sp, star, shiny) {
+    show(M.egg(sp, star)); const e = stageM.egg, c = elc(D.species[sp].els[0]);
     for (let n = 0; n < 3; n++) { await run(0.45, (k) => { e.rotation.z = Math.sin(k * 25) * 0.22 * (1 - k); }); burst(new THREE.Vector3(0, 1.2, 0), 0xfff4dc, 6 + n * 5, 1.5); await run(0.25); }
-    shake = 0.3; burst(new THREE.Vector3(0, 1, 0), c, 45, 4, 2); show(M.monster(sp, 1.2));
+    shake = 0.3; burst(new THREE.Vector3(0, 1, 0), c, 45, 4, 2); show(M.monster(sp, 1.2, shiny)); if (shiny) burst(new THREE.Vector3(0, 1.4, 0), 0xfff27a, 60, 5, 2);
     const r = stageM.root, s = stageM.scale; await run(0.5, (k) => r.scale.setScalar(s * (0.2 + 0.8 * k + Math.sin(k * Math.PI) * 0.25)));
   }
 
   function update(dt) {
     time += dt; shake = Math.max(0, shake - dt * 1.4);
     for (const k in A) M.animate(A[k], time, 0, A[k].pose);
-    if (stageM) { if (stageM.legs) M.animate(stageM, time, 0); stageM.root.rotation.y = Math.sin(time * 0.7) * 0.6; }
+    if (stageM) { if (!stageM.egg) M.animate(stageM, time, 0); if (!stageM.sprite) stageM.root.rotation.y = Math.sin(time * 0.7) * 0.6; }
     for (let i = parts.length - 1; i >= 0; i--) {
       const p = parts[i]; p.life -= dt; p.v[1] -= 7 * dt; p.m.position.x += p.v[0] * dt; p.m.position.y = Math.max(0.05, p.m.position.y + p.v[1] * dt); p.m.position.z += p.v[2] * dt; p.m.scale.setScalar(p.s0 * Math.max(0.01, Math.min(1, p.life * 2.5)));
       if (p.life <= 0) { grp.remove(p.m); parts.splice(i, 1); }

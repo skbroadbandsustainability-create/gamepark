@@ -53,7 +53,7 @@ export const GAMES: GameDef[] = [
     id: 'nest-keeper',
     title: '둥지지기',
     emoji: '🥚',
-    description: '둥지에서 알을 찾아 부화시키고, 동료 몬스터에 올라타 모험하는 3D 턴제 RPG (몬스터 15종, 지역 5곳, 수호수 5마리)',
+    description: '둥지에서 알을 찾아 부화시키고, 동료 몬스터에 올라타 모험하는 3D 턴제 RPG (몬스터 40종 + 이로치, 지역 5곳, 수호수 5마리)',
     gradient: 'from-teal-300 to-amber-200',
     status: 'ready',
     href: `${import.meta.env.BASE_URL}nest-keeper/`,
