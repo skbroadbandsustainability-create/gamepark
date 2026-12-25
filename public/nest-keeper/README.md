@@ -31,7 +31,7 @@ libs/            Three.js r149 (전역 빌드)
 js/data.js       몬스터, 지역, 이야기, 밸런스 수치 ← 수치는 여기서 조절
 js/battle.js     전투 규칙 (화면과 분리된 계산)
 js/save.js       저장(localStorage), 경험치, 부화, 강화
-js/sprites.js    몬스터 그림 40종 + 이로치 40종 (배경을 지운 WebP를 글자로 넣음)
+js/sprites.js    몬스터 앞/뒤 그림 40종 + 이로치 앞/뒤 40종 (배경을 지운 WebP를 글자로 넣음)
 js/models.js     몬스터 그림 세우기, 주인공/알 3D 모델
 js/world.js      필드 지형, 이동, 야생 몬스터
 js/view.js       전투와 부화 연출

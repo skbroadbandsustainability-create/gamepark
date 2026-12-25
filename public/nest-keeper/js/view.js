@@ -46,7 +46,7 @@ NK.View = (function () {
   function home(k) {
     const m = A[k], p = base[k];
     m.root.position.set(p[0], 0, p[1]); m.root.rotation.set(0, k === 'enemy' ? 0 : Math.PI - p[0] * 0.12, 0); m.root.visible = true; m.root.scale.setScalar(m.scale); m.pose = '';
-    if (m.sprite) m.face = k === 'enemy' ? -1 : 1;
+    if (m.sprite) { m.face = k === 'enemy' ? -1 : 1; m.view = k === 'enemy' ? 1 : -1; }
     if (ride && k !== 'enemy') { m.root.position.set(0, 0, 2.9); m.root.rotation.y = Math.PI; if (k === 'player') { A.buddy.root.position.set(0, 0, 2.9); A.buddy.face = 1; M.seatPos(A.buddy, camera, m.root.position); m.pose = 'ride'; m.shadow.visible = false; } }
     else m.shadow.visible = true;
   }

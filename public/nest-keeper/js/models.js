@@ -41,9 +41,9 @@ NK.models = (function () {
   // ---------- 몬스터: 그림을 종이 인형처럼 세워서 항상 카메라를 보게 해요 ----------
   const plane = new THREE.PlaneGeometry(1, 1); plane.translate(0, 0.5, 0);
   const pics = {}, loader = new THREE.TextureLoader();
-  function pic(sp, shiny) {
-    const k = sp + (shiny ? '*' : ''); if (pics[k]) return pics[k];
-    const tex = loader.load(NK.sprites[sp][shiny ? 's' : 'n']); tex.anisotropy = 4;
+  function pic(sp, shiny, back) {
+    const key = (back ? 'b' : '') + (shiny ? 's' : '') || 'n', k = sp + ':' + key; if (pics[k]) return pics[k];
+    const tex = loader.load(NK.sprites[sp][key]); tex.anisotropy = 4;
     return (pics[k] = new THREE.MeshBasicMaterial({ map: tex, transparent: true, alphaTest: 0.12, side: THREE.DoubleSide }));
   }
   const right = new THREE.Vector3(), at = new THREE.Vector3(), sz = new THREE.Vector3(), qy = new THREE.Quaternion(), qz = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0), Z = new THREE.Vector3(0, 0, 1);
@@ -51,24 +51,31 @@ NK.models = (function () {
   function faceTo(m, camera) {
     right.setFromMatrixColumn(camera.matrixWorld, 0); const y = m.root.rotation.y, d = Math.sin(y) * right.x + Math.cos(y) * right.z;
     if (m.face) m.flip = m.face > 0; else if (Math.abs(d) > 0.15) m.flip = d > 0;
+    // 카메라에서 멀어지는 쪽을 보면 뒷모습. m.view: 1 앞, -1 뒤로 고정
+    const e = camera.matrixWorld.elements, f = Math.sin(y) * e[8] + Math.cos(y) * e[10];
+    if (m.view) m.back = m.view < 0; else if (Math.abs(f) > 0.15) m.back = f < 0;
     return right;
   }
   function monster(sp, scale, shiny) {
-    const S = NK.sprites[sp], k = 1.75 / Math.sqrt(S.w * S.h), root = new THREE.Group(), body = new THREE.Group(); root.add(body);
-    const m = { root, body, w: S.w * k, h: S.h * k, scale: scale || 1.15, shiny: !!shiny, sprite: true, flip: false, face: 0, squash: 0, lean: 0, baseY: 0, phase: Math.random() * 6 };
-    const mesh = new THREE.Mesh(plane, pic(sp, shiny)); mesh.frustumCulled = false; body.add(mesh);
-    mesh.onBeforeRender = (r, s, camera) => {
-      const rt = faceTo(m, camera); at.setFromMatrixPosition(body.matrixWorld); root.getWorldScale(sz);
-      qy.setFromAxisAngle(Y, Math.atan2(-rt.z, rt.x)); qz.setFromAxisAngle(Z, root.rotation.z + m.lean * (m.flip ? -1 : 1));
-      sz.set(sz.x * m.w * (1 - m.squash) * (m.flip ? -1 : 1), sz.y * m.h * (1 + m.squash), 1); mesh.matrixWorld.compose(at, qy.multiply(qz), sz);
-    };
+    const S = NK.sprites[sp], k = 1.75 / Math.sqrt(S.w * S.h), kb = 1.75 / Math.sqrt(S.bw * S.bh), root = new THREE.Group(), body = new THREE.Group(); root.add(body);
+    const m = { root, body, w: S.w * k, h: S.h * k, bw: S.bw * kb, bh: S.bh * kb, back: false, view: 0, scale: scale || 1.15, shiny: !!shiny, sprite: true, flip: false, face: 0, squash: 0, lean: 0, baseY: 0, phase: Math.random() * 6 };
+    // 앞모습과 뒷모습 두 장을 겹쳐 두고, 지금 보이는 쪽만 펼쳐요
+    [false, true].forEach((back) => {
+      const mesh = new THREE.Mesh(plane, pic(sp, shiny, back)); mesh.frustumCulled = false; body.add(mesh);
+      mesh.onBeforeRender = (r, s, camera) => {
+        const rt = faceTo(m, camera); if (m.back !== back) { mesh.matrixWorld.makeScale(0, 0, 0); return; }
+        at.setFromMatrixPosition(body.matrixWorld); root.getWorldScale(sz);
+        qy.setFromAxisAngle(Y, Math.atan2(-rt.z, rt.x)); qz.setFromAxisAngle(Z, root.rotation.z + m.lean * (m.flip ? -1 : 1));
+        sz.set(sz.x * (back ? m.bw : m.w) * (1 - m.squash) * (m.flip ? -1 : 1), sz.y * (back ? m.bh : m.h) * (1 + m.squash), 1); mesh.matrixWorld.compose(at, qy.multiply(qz), sz);
+      };
+    });
     m.seat = m.h * 0.6; m.shadow = shadow(root, 0.62); root.scale.setScalar(m.scale);
     return m;
   }
-  // 올라탄 사람의 자리: 머리 뒤쪽 등 위
+  // 올라탄 사람의 자리: 머리 뒤쪽 등 위. 뒷모습일 때는 카메라 쪽으로 조금 당겨요
   function seatPos(m, camera, out) {
-    const rt = faceTo(m, camera), s = m.w * 0.12 * m.scale * (m.flip ? -1 : 1);
-    return out.set(m.root.position.x + rt.x * s, m.root.position.y + m.seat * m.scale - 0.42 + m.body.position.y * m.scale, m.root.position.z + rt.z * s);
+    const rt = faceTo(m, camera), s = m.w * (m.back ? 0.05 : 0.12) * m.scale * (m.flip ? -1 : 1), q = m.back ? 0.35 : 0;
+    return out.set(m.root.position.x + rt.x * s - rt.z * q, m.root.position.y + m.seat * m.scale - 0.42 + m.body.position.y * m.scale, m.root.position.z + rt.z * s + rt.x * q);
   }
 
   // 주인공 둥지지기: 알 모양 배낭과 초록 스카프
