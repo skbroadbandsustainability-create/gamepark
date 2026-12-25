@@ -27,7 +27,7 @@ small { font-size: .82em; opacity: .85; } h2 { margin: 0 0 8px; font-size: 24px;
 @keyframes glow { 50% { box-shadow: 0 4px 0 rgba(43,52,67,.2), 0 0 0 6px rgba(255,197,61,.45); } }
 button:focus-visible { outline: 3px solid #ffc53d; outline-offset: 2px; }
 .chip { display: inline-block; color: #fff; border-radius: 99px; padding: 2px 9px; font-size: 13px; text-shadow: 0 1px 1px rgba(0,0,0,.35); white-space: nowrap; }
-.stars { color: #e39a00; letter-spacing: 1px; } .stars i { opacity: .22; font-style: normal; } .nm { font-size: 20px; }
+.shiny { display: inline-block; background: #ffe27a; border-radius: 99px; padding: 1px 8px; font-size: 13px; color: #6b4a00; } .card > .pics { flex: none; width: 92px; } .pics img { display: block; } .ic { white-space: nowrap; margin-right: 3px; } .stars { color: #e39a00; letter-spacing: 1px; } .stars i { opacity: .22; font-style: normal; } .nm { font-size: 20px; }
 #title { display: flex; flex-direction: column; align-items: center; justify-content: space-between; padding: calc(5vh + var(--sT)) 16px calc(4vh + var(--sB)); text-align: center; }
 #title h1 { margin: 0; font-weight: 400; font-size: clamp(54px, 13vmin, 96px); color: #fffaf0; -webkit-text-stroke: 10px #2f6f6a; paint-order: stroke fill; line-height: 1.1; }
 #title p { display: inline-block; background: #2f6f6a; color: #fff; padding: 4px 16px; border-radius: 99px; font-size: 18px; }
@@ -50,7 +50,7 @@ button:focus-visible { outline: 3px solid #ffc53d; outline-offset: 2px; }
 .sheet { background: var(--paper); border-radius: 24px; width: min(720px, 100%); height: min(660px, 100%); display: flex; flex-direction: column; overflow: hidden; }
 .tabs { display: flex; gap: 4px; padding: 10px 10px 0; flex-wrap: wrap; } .tabs button { padding: 9px 11px; border-radius: 12px; background: #ece5d5; font-size: 15px; min-height: 42px; } .tabs .on { background: var(--go); color: #fff; } .tabs .x { margin-left: auto; width: 42px; }
 .body { flex: 1; overflow-y: auto; padding: 12px 14px; touch-action: pan-y; } .foot { display: flex; gap: 8px; padding: 8px 14px calc(10px + var(--sB)); } .foot .btn { font-size: 14px; padding: 6px 12px; min-height: 40px; }
-.card { display: flex; gap: 10px; align-items: center; } .card > div { flex: 1; min-width: 0; line-height: 1.5; } .card img { width: 92px; height: 92px; flex: none; } .dark { filter: brightness(0); opacity: .25; }
+.card { display: flex; gap: 10px; align-items: center; } .card > div { flex: 1; min-width: 0; line-height: 1.5; } img { object-fit: contain; } .card img { width: 92px; height: 92px; flex: none; } .dark { filter: brightness(0); opacity: .25; }
 .dex { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 8px; }
 .sk { list-style: none; padding: 0; margin: 8px 0; display: grid; gap: 4px; } .sk li { background: #f3ecdc; border-radius: 10px; padding: 6px 10px; font-size: 15px; } .no { opacity: .5; }
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(88px, 1fr)); gap: 8px; } .cell { background: #f3ecdc; border: 3px solid transparent; border-radius: 14px; padding: 4px; font-size: 14px; display: flex; flex-direction: column; align-items: center; } .cell.on { border-color: var(--go); } .cell img { width: 62px; height: 62px; } .eggi { font-size: 38px; }
@@ -87,6 +87,7 @@ button:focus-visible { outline: 3px solid #ffc53d; outline-offset: 2px; }
 <script src="js/data.js"></script>
 <script src="js/battle.js"></script>
 <script src="js/save.js"></script>
+<script src="js/sprites.js"></script>
 <script src="js/models.js"></script>
 <script src="js/world.js"></script>
 <script src="js/view.js"></script>

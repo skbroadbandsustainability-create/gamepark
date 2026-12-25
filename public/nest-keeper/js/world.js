@@ -31,6 +31,7 @@ NK.World = (function () {
     if (m > 54) n += Math.pow(m - 54, 1.5) * 0.45;
     return n;
   }
+  const has = (els, e) => !!els && els.includes(e);
   const isLiquid = (x, z) => height(x, z) < -0.35;
   const ground = (x, z) => Math.max(height(x, z), WATER - 0.35);
 
@@ -194,15 +195,16 @@ NK.World = (function () {
     const sp = area.wild[Math.random() * area.wild.length | 0], lv = area.lv[0] + (Math.random() * (area.lv[1] - area.lv[0] + 1) | 0);
     // 앞쪽(캠프 근처)일수록 레벨이 낮아요
     const near = Math.max(0, Math.min(1, (44 - s.z) / 80)), level = Math.round(area.lv[0] + (lv - area.lv[0]) * (0.25 + near * 0.75));
-    const m = M.monster(sp, 1.2); grp.add(m.root); m.root.position.set(s.x, ground(s.x, s.z), s.z);
-    wild.push({ sp, level, m, x: s.x, z: s.z, yaw: Math.random() * 6, wait: Math.random() * 3, go: 0, speed: 0, chase: 0 });
+    const shiny = Math.random() < D.shiny.wild, m = M.monster(sp, 1.2, shiny); if (shiny) for (let k = 0; k < 6; k++) { const a = k * 1.05; M.add(m.root, 'k', 0xfff6b0, [Math.cos(a) * 0.95, 0.5 + (k % 3) * 0.45, Math.sin(a) * 0.95], [0.06, 0.2, 0.06], null, true); }
+    grp.add(m.root); m.root.position.set(s.x, ground(s.x, s.z), s.z);
+    wild.push({ sp, level, shiny, m, x: s.x, z: s.z, yaw: Math.random() * 6, wait: Math.random() * 3, go: 0, speed: 0, chase: 0 });
   }
   function removeWild(w) { const k = wild.indexOf(w); if (k >= 0) { wild.splice(k, 1); grp.remove(w.m.root); respawn.push(C.wildRespawn); } }
   let respawn = [];
 
   function blocked(x, z, el, rad) {
     if (Math.abs(x) > LIM || Math.abs(z) > LIM) return 'edge';
-    if (isLiquid(x, z) && el !== area.liquid.el) return 'liquid';
+    if (isLiquid(x, z) && !has(el, area.liquid.el)) return 'liquid';
     for (const c of cols) if (dist(x, z, c.x, c.z) < c.r + (rad || 0.35)) return 'solid';
     return '';
   }
@@ -214,12 +216,12 @@ NK.World = (function () {
   }
   const turn = (a, b, k) => { let d = (b - a) % (Math.PI * 2); if (d > Math.PI) d -= Math.PI * 2; if (d < -Math.PI) d += Math.PI * 2; return a + d * Math.min(1, k); };
 
-  function setBuddy(sp) {
+  function setBuddy(sp, shiny) {
     if (me.buddy) scene.remove(me.buddy.root);
-    me.buddy = sp ? M.monster(sp, D.species[sp].boss ? 1.35 : 1.3) : null;
-    me.sp = sp; me.el = sp ? D.species[sp].el : null;
+    me.buddy = sp ? M.monster(sp, D.species[sp].boss ? 1.35 : 1.3, shiny) : null;
+    me.sp = sp; me.els = sp ? D.species[sp].els : null;
     if (me.buddy) scene.add(me.buddy.root);
-    if (isLiquid(me.x, me.z) && me.el !== area.liquid.el) toCamp();
+    if (isLiquid(me.x, me.z) && !has(me.els, area.liquid.el)) toCamp();
     if (!me.model) { me.model = M.keeper(); scene.add(me.model.root); }
   }
   function toCamp() { me.x = 0; me.z = 40; me.yaw = Math.PI; me.bx = 1.6; me.bz = 41; cam.yaw = 0; me.riding = false; grace = 2.5; }
@@ -240,7 +242,7 @@ NK.World = (function () {
     if (mag > 0.08) {
       const a = Math.atan2(input.x, input.y) + cam.yaw + Math.PI;
       me.yaw = turn(me.yaw, a, dt * 11);
-      const why = step(me, Math.sin(me.yaw) * me.speed * dt, Math.cos(me.yaw) * me.speed * dt, me.riding ? me.el : null, me.riding ? 0.6 : 0.35);
+      const why = step(me, Math.sin(me.yaw) * me.speed * dt, Math.cos(me.yaw) * me.speed * dt, me.riding ? me.els : null, me.riding ? 0.6 : 0.35);
       if (why === 'liquid') hint = D.elements[area.liquid.el].icon + ' ' + D.elements[area.liquid.el].name + ' 속성 동료를 타면 ' + NK.josa(area.liquid.name, '을/를') + ' 건널 수 있어요';
     } else me.speed *= 0.8;
     const y = ground(me.x, me.z), t = time;
@@ -249,15 +251,14 @@ NK.World = (function () {
       if (me.riding) {
         me.bx = me.x; me.bz = me.z; me.byaw = me.yaw;
         b.root.position.set(me.x, y, me.z); b.root.rotation.y = me.yaw; M.animate(b, t, me.speed * 0.8);
-        const back = (b.seatZ || -0.05) * b.scale;
-        me.model.root.position.set(me.x + Math.sin(me.yaw) * back, y + b.seat * b.scale - 0.42 + (b.body.position.y - b.baseY) * b.scale, me.z + Math.cos(me.yaw) * back);
+        M.seatPos(b, camera, me.model.root.position);
         M.animate(me.model, t, 0, 'ride');
       } else {
         // 주인공을 가리지 않게 화면 오른쪽 옆에서 따라와요
         const gx = me.x + Math.cos(cam.yaw) * 2.2, gz = me.z - Math.sin(cam.yaw) * 2.2, d = dist(me.bx, me.bz, gx, gz); let sp = 0;
         if (d > 14) { me.bx = me.x; me.bz = me.z; } else if (d > 0.7) {
           sp = Math.min(C.walkSpeed * 1.2, d * 4); me.byaw = turn(me.byaw, Math.atan2(gx - me.bx, gz - me.bz), dt * 9);
-          const o = { x: me.bx, z: me.bz }; step(o, Math.sin(me.byaw) * sp * dt, Math.cos(me.byaw) * sp * dt, me.el, 0.2); me.bx = o.x; me.bz = o.z;
+          const o = { x: me.bx, z: me.bz }; step(o, Math.sin(me.byaw) * sp * dt, Math.cos(me.byaw) * sp * dt, me.els, 0.2); me.bx = o.x; me.bz = o.z;
         }
         b.root.position.set(me.bx, ground(me.bx, me.bz), me.bz); b.root.rotation.y = me.byaw; M.animate(b, t, sp);
       }
@@ -277,7 +278,7 @@ NK.World = (function () {
       if (sp) { const nx = Math.sin(w.yaw) * sp * dt, nz = Math.cos(w.yaw) * sp * dt; if (dist(w.x + nx, w.z + nz, 0, 44) < 11 || step(w, nx, nz, null, 0.5)) { w.yaw += 2 * dt * 10; } }
       w.m.root.visible = d < 70;
       w.m.root.position.set(w.x, ground(w.x, w.z), w.z); w.m.root.rotation.y = w.yaw; if (d < 60) M.animate(w.m, t, sp);
-      if (d < (me.riding ? 2 : 1.7) && grace <= 0) { onBattle({ sp: w.sp, level: w.level }, w); return; }
+      if (d < (me.riding ? 2 : 1.7) && grace <= 0) { onBattle({ sp: w.sp, level: w.level, shiny: w.shiny }, w); return; }
     }
     respawn = respawn.map((r) => r - dt); while (respawn.length && respawn[0] <= 0) { respawn.shift(); spawnWild(true); }
     for (const o of objs) {

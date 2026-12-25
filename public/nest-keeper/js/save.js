@@ -7,15 +7,23 @@ NK.save = (function () {
 
   function fresh() {
     return { v: 1, started: false, ended: false, area: 0, cleared: [0, 0, 0, 0, 0], player: { level: 1, exp: 0, weapon: 0, armor: 0 },
-      coins: 0, ore: 0, herb: 0, potions: 3, mons: [], party: [], active: 0, eggs: [], seen: {}, got: {}, chests: {}, nextId: 1, tut: {} };
+      coins: 0, ore: 0, herb: 0, potions: 3, mons: [], party: [], active: 0, eggs: [], seen: {}, got: {}, shiny: {}, chests: {}, nextId: 1, tut: {} };
   }
   function valid(s) {
     return s && s.v === 1 && s.player && Array.isArray(s.mons) && Array.isArray(s.party) && Array.isArray(s.eggs) &&
       s.mons.every((m) => m && D.species[m.sp]) && s.eggs.every((e) => e && D.species[e.sp]);
   }
+  // 예전 몬스터 이름으로 된 저장을 새 몬스터로 바꿔요
+  function upgrade(s) {
+    if (!s) return s;
+    const nw = (id) => D.renamed[id] || id;
+    ['mons', 'eggs'].forEach((k) => { if (Array.isArray(s[k])) s[k].forEach((m) => { if (m) m.sp = nw(m.sp); }); });
+    ['seen', 'got', 'know', 'shiny'].forEach((k) => { if (s[k]) s[k] = Object.fromEntries(Object.entries(s[k]).map((e) => [nw(e[0]), e[1]])); });
+    return s;
+  }
   function load() {
     try {
-      const s = JSON.parse(localStorage.getItem(KEY));
+      const s = upgrade(JSON.parse(localStorage.getItem(KEY)));
       if (valid(s)) {
         S = Object.assign(fresh(), s);
         S.party = S.party.filter((id) => S.mons.some((m) => m.id === id));
@@ -38,18 +46,22 @@ NK.save = (function () {
     if (t.level >= C.maxLevel) t.exp = 0;
     return ups;
   }
-  function addMon(sp, star, level) {
+  function addMon(sp, star, level, shiny) {
     const m = { id: S.nextId++, sp, star, level: Math.max(1, level), exp: 0 };
+    if (shiny) { m.shiny = 1; S.shiny[sp] = 1; }
     S.mons.push(m); S.got[sp] = 1; S.seen[sp] = 1;
     if (S.party.length < C.partyMax) S.party.push(m.id);
     write();
     return m;
   }
-  function addEgg(sp, star) { if (S.eggs.length >= C.eggMax) return false; S.eggs.push({ sp, star }); write(); return true; }
+  function addEgg(sp, star, shiny) {
+    // 이로치인지는 알을 얻을 때 정해지고, 부화할 때 알 수 있어요
+    if (shiny === undefined) shiny = Math.random() < (star === 3 ? D.shiny.star3 : D.shiny.egg);
+    if (S.eggs.length >= C.eggMax) return false; S.eggs.push(shiny ? { sp, star, shiny: 1 } : { sp, star }); write(); return true; }
   function hatch(i) {
     if (!S.eggs[i] || S.mons.length >= C.boxMax) return null;
     const e = S.eggs.splice(i, 1)[0];
-    return addMon(e.sp, e.star, S.player.level - 1);
+    return addMon(e.sp, e.star, S.player.level - 1, e.shiny);
   }
   function forgeCost(kind) {
     const g = S.player[kind];

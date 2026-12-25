@@ -9,11 +9,14 @@ NK.playerStats = function (p) {
   const b = NK.data.player, g = NK.data.growth, l = p.level - 1;
   return { hp: Math.round(b.hp * (1 + g.hp * l) * (1 + b.armor * p.armor)), atk: b.atk * (1 + g.atk * l) * (1 + b.weapon * p.weapon), def: b.def * (1 + g.def * l) * (1 + b.armor * p.armor) };
 };
+// 공격 속성들(a) 중 가장 유리한 것으로, 막는 쪽 속성들(d)을 모두 따져요
 NK.elMul = function (a, d) {
   const E = NK.data.elements, B = NK.data.battle;
   if (!a || !d) return 1;
-  return E[a].strong === d ? B.strongMul : E[d].strong === a ? B.weakMul : 1;
+  return Math.max(...a.map((x) => d.reduce((m, y) => m * (E[x].strong.includes(y) ? B.strongMul : E[y].strong.includes(x) ? B.weakMul : 1), 1)));
 };
+// 이 속성들의 약점 목록
+NK.weakTo = (d) => Object.keys(NK.data.elements).filter((x) => NK.elMul([x], d) > 1.01);
 NK.knownSkills = function (sp, level) {
   return NK.data.species[sp].skills.filter((s, i) => level >= NK.data.skillLevels[i]);
 };
@@ -25,13 +28,13 @@ NK.Battle = function (o) {
   const boss = !!o.enemy.boss;
   const team = o.team.map((m) => {
     const st = NK.monStats(m.sp, m.level, m.star);
-    return { ref: m, sp: m.sp, name: D.species[m.sp].name, el: D.species[m.sp].el, type: D.species[m.sp].type, level: m.level, hp: st.hp, max: st.hp, atk: st.atk, def: st.def, up: 1 };
+    return { ref: m, sp: m.sp, name: D.species[m.sp].name, els: D.species[m.sp].els, el: D.species[m.sp].els[0], type: D.species[m.sp].type, level: m.level, hp: st.hp, max: st.hp, atk: st.atk, def: st.def, up: 1 };
   });
   const ehp = Math.round(es.hp * (boss ? B.bossHp : B.wildHp));
   const S = {
     boss, team, active: Math.max(0, o.active || 0), hearts: D.config.hearts, bond: 0, riding: false, potions: o.potions || 0, turn: 1, swapped: false, over: null,
     player: { name: '둥지지기', hp: ps.hp, max: ps.hp, atk: ps.atk, def: ps.def, up: 1 },
-    enemy: { sp: o.enemy.sp, name: esp.name, level: o.enemy.level, el: esp.el, hp: ehp, max: ehp, atk: es.atk * (boss ? B.bossAtk : 1), def: es.def, rage: false, stun: false, stunCd: 0 },
+    enemy: { sp: o.enemy.sp, shiny: !!o.enemy.shiny, name: esp.name, level: o.enemy.level, els: esp.els, el: esp.els[0], hp: ehp, max: ehp, atk: es.atk * (boss ? B.bossAtk : 1), def: es.def, rage: false, stun: false, stunCd: 0 },
     intent: null, sinceSpecial: 0,
   };
   let ev = [];
@@ -56,7 +59,7 @@ NK.Battle = function (o) {
   }
   function hitEnemy(from, pow, el, extra) {
     if (S.enemy.hp <= 0) return;
-    const mul = NK.elMul(el, S.enemy.el);
+    const mul = NK.elMul(el && buddy().els, S.enemy.els);
     const u = unit(from);
     const atk = S.riding ? S.player.atk * S.player.up + buddy().atk * buddy().up : u.atk * u.up;
     const d = damage(atk, S.enemy.def, pow, mul);
@@ -66,7 +69,7 @@ NK.Battle = function (o) {
   function hitAlly(to, pow, el, extra) {
     if (S.enemy.hp <= 0) return;
     const u = S.riding ? S.player : unit(to);
-    const mul = to === 'buddy' || S.riding ? NK.elMul(el, buddy().el) : 1;
+    const mul = to === 'buddy' || S.riding ? NK.elMul(S.enemy.els, buddy().els) : 1;
     const def = S.riding ? (S.player.def + buddy().def) / 2 : u.def;
     const d = damage(S.enemy.atk * (S.enemy.rage ? B.enrageAtk : 1), def, pow, mul);
     u.hp = Math.max(0, u.hp - d);
