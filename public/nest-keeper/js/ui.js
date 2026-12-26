@@ -5,12 +5,11 @@ NK.UI = (function () {
   const D = NK.data, C = D.config, SV = NK.save, W = NK.World, V = NK.View, J = NK.josa;
   const $ = (id) => document.getElementById(id), S = () => SV.S, sp = (id) => D.species[id];
   const E = (el) => D.elements[el], T = (t) => D.types[t];
-  let mode = 'title', battle = null, busy = false, thumb = null, near = null, tab = 'mons', atCamp = false, pick = null, nestS = null, toastT = 0, bctx = null;
+  let mode = 'title', battle = null, busy = false, thumb = null, near = null, tab = 'mons', atCamp = false, pick = null, nestS = null, toastT = 0, bctx = null, moreOpen = false;
 
   const chipE = (el) => `<span class="chip" style="background:${E(el).color}">${E(el).icon} ${E(el).name}</span>`;
   const chips = (els) => els.map(chipE).join(' ');
   const icons = (l) => l.map((x) => `<span class="ic" title="${E(x).name}">${E(x).icon}${E(x).name}</span>`).join(' ');
-  const chipT = (t) => `<span class="chip" style="background:${T(t).color}">${T(t).icon} ${T(t).name}</span>`;
   const stars = (n) => '★'.repeat(n) + '<i>' + '★'.repeat(3 - n) + '</i>';
   const SH = '<span class="shiny">✨이로치</span>';
   const btn = (act, label, cls, off) => `<button class="btn ${cls || ''}" data-act="${act}" ${off ? 'disabled' : ''}>${label}</button>`;
@@ -33,7 +32,7 @@ NK.UI = (function () {
   function begin() { SV.reset(); V.stage(D.areas[0]); pages(D.story.intro, () => starter(0)); }
   function starter(i) {
     const id = D.starters[i], s = sp(id); V.show(NK.models.monster(id, 1.2));
-    dialog(`<h2>첫 동료를 골라요</h2><p><b class="nm">${s.name}</b> ${chips(s.els)} ${chipT(s.type)}</p><p>${s.desc}</p>`,
+    dialog(`<h2>첫 동료를 골라요</h2><p><b class="nm">${s.name}</b> ${chips(s.els)}</p><p>${s.desc}</p>`,
       [['◀', () => starter((i + 2) % 3)], ['이 친구로 할래요!', () => { const m = SV.addMon(id, 2, 1); S().started = true; SV.write(); toast(J(sp(m.sp).name, '이/가') + ' 동료가 됐어요!'); enter(0); help(); }, 'go'], ['▶', () => starter((i + 1) % 3)]], true);
   }
   function enter(i) { S().area = i; SV.write(); W.build(i); W.setBuddy(active().sp, active().shiny); W.toCamp(); toField(); toast(E(D.areas[i].el).icon + ' ' + D.areas[i].name); }
@@ -43,9 +42,11 @@ NK.UI = (function () {
       <li><b>이동</b> WASD/방향키 · 터치는 화면 왼쪽을 끌기</li><li><b>시점</b> 마우스 끌기 · 터치는 화면 오른쪽을 끌기</li>
       <li><b>살펴보기</b> E 또는 스페이스 · <b>올라타기</b> R · <b>메뉴</b> M</li>
       <li>빛기둥이 있는 <b>둥지</b>에서 알을 얻고 <b>캠프</b>에서 부화시켜요.</li>
-      <li>전투는 가위바위보! 💪힘 ▶ 🎯기술 ▶ 💨속도 ▶ 💪힘</li>
-      <li>상대가 노리는 쪽끼리 맞붙어요. 동료와 <b>같은 방식으로 이기면 합동 공격</b>이에요.</li>
-      <li>속성은 18가지예요. 외우지 않아도 전투 화면에 상대의 <b>약점</b>이 나와요. 약점 속성의 동료로 바꿔 봐요!</li>
+      <li>전투에서는 동료의 <b>기술 4개</b> 중 하나를 골라요. 👍 표시가 있으면 상대의 약점이에요!</li>
+      <li>강한 기술은 쓸 수 있는 횟수가 있어요. 전투가 끝나면 다시 채워져요.</li>
+      <li>기술마다 방식이 있어요. 💪힘 ▶ 🎯재주 ▶ 💨속도 ▶ 💪힘 순서로 이겨요.</li>
+      <li><b>약점 기술로 방식까지 이기면 합동 공격</b>! 상대의 공격도 막아 내요.</li>
+      <li>레벨이 오르면 새 기술을 배워요. <b>메뉴 → 동료</b>에서 바꿔 넣을 수 있어요.</li>
       <li>알에서 아주 드물게 색이 다른 <b>✨이로치</b>가 태어나요. 반짝이는 야생 몬스터를 이겨도 이로치 알을 받아요.</li><li>유대 게이지가 가득 차면 동료에 올라타 <b>필살기</b>를 써요.</li></ul>`, [['알겠어요!', () => (S().started && W.area ? toField() : title()), 'go']]);
   }
 
@@ -127,11 +128,11 @@ NK.UI = (function () {
     let h = '';
     if (tab === 'mons') {
       if (!SV.mon(pick)) pick = active().id;
-      const m = SV.mon(pick), d = sp(m.sp), st = NK.monStats(m.sp, m.level, m.star), inP = s.party.includes(m.id), k = NK.knownSkills(m.sp, m.level).length;
-      const KIND = { atk: '공격', heal: '회복', stun: '공격 + 멈춤', up: '공격력 상승' };
-      h = `<div class="card"><img src="${thumb(m.sp, m.shiny)}" alt=""><div><b class="nm">${d.name}</b> ${m.shiny ? SH : ''} Lv${m.level} <b class="stars">${stars(m.star)}</b><br>${chips(d.els)} ${chipT(d.type)}<div class="xp"><i style="width:${m.level >= C.maxLevel ? 100 : m.exp / SV.need(m.level) * 100}%"></i></div><small>체력 ${st.hp} · 공격 ${Math.round(st.atk)} · 방어 ${Math.round(st.def)}</small></div></div>
-        <ul class="sk">${d.skills.map((x, i) => `<li class="${i < k ? '' : 'no'}"><b>${i < k ? x[0] : '???'}</b> ${i < k ? KIND[x[1]] + ' · 유대 ' + x[3] : 'Lv' + D.skillLevels[i] + '에 배워요'}</li>`).join('')}</ul>
+      const m = SV.mon(pick), d = sp(m.sp), st = NK.monStats(m.sp, m.level, m.star), inP = s.party.includes(m.id); m.moves = NK.movesOf(m); const learned = NK.learned(m.sp, m.level), next = D.learn[m.sp].find((q) => q[0] > m.level);
+      h = `<div class="card"><img src="${thumb(m.sp, m.shiny)}" alt=""><div><b class="nm">${d.name}</b> ${m.shiny ? SH : ''} Lv${m.level} <b class="stars">${stars(m.star)}</b><br>${chips(d.els)}<div class="xp"><i style="width:${m.level >= C.maxLevel ? 100 : m.exp / SV.need(m.level) * 100}%"></i></div><small>체력 ${st.hp} · 공격 ${Math.round(st.atk)} · 방어 ${Math.round(st.def)}</small></div></div>
         <div class="btns">${btn('lead', '같이 걷기', 'go', active().id === m.id)}${inP ? btn('bench', '쉬게 하기', '', s.party.length < 2) : btn('join', '팀에 넣기', '', s.party.length >= C.partyMax)}${inP ? '' : btn('free', '자연으로 보내기')}</div>
+        <h3>기술 ${m.moves.length}/4 <small>눌러서 넣고 빼요</small></h3><div class="mvs">${m.moves.map((id) => moveCard(id, true)).join('')}</div>
+        ${learned.length > m.moves.length ? `<details class="more" ${moreOpen ? 'open' : ''}><summary>배운 기술 더 보기 (${learned.length - m.moves.length})</summary><div class="mvs">${learned.filter((id) => !m.moves.includes(id)).map((id) => moveCard(id, false)).join('')}</div></details>` : ''}${next ? `<p><small>다음 기술: Lv${next[0]}에 배워요</small></p>` : ''}
         <h3>팀 ${s.party.length}/${C.partyMax}</h3><div class="grid">${SV.party().map(cell).join('')}</div><h3>둥지에서 쉬는 친구 (전체 ${s.mons.length}/${C.boxMax})</h3><div class="grid">${s.mons.filter((x) => !s.party.includes(x.id)).map(cell).join('') || '<small>아직 없어요</small>'}</div>`;
     } else if (tab === 'dex') {
       const ids = Object.keys(D.species);
@@ -143,12 +144,15 @@ NK.UI = (function () {
     } else h = D.areas.map((a, i) => { const open = i === 0 || s.cleared[i - 1]; return `<div class="row"><div><b>${E(a.el).icon} ${open ? a.name : '???'}</b> ${s.cleared[i] ? '🔔' : ''}<br><small>Lv${a.lv[0]}~${a.lv[1]} · 수호수 Lv${a.bossLv}</small></div>${btn('go:' + i, i === s.area ? '지금 여기' : '가기', 'go', !open || i === s.area)}</div>`; }).join('');
     $('panel').innerHTML = `<div class="sheet"><div class="tabs">${tabs.map((t) => `<button data-act="tab:${t[0]}" class="${t[0] === tab ? 'on' : ''}">${t[1]}</button>`).join('')}<button data-act="close" class="x" aria-label="닫기">✕</button></div><div class="body">${h}</div><div class="foot">${btn('help', '놀이 방법')}${btn('title', '처음 화면')}</div></div>`;
   }
+  // 기술 한 줄 설명
+  const moveInfo = (m) => `<small>${T(m.type).icon}${T(m.type).name} · ${NK.moveText(m)}${m.pp ? ' · ' + m.pp + '번' : ''}${m.acc < 0.9 ? ' · 빗나갈 수 있어요' : ''}</small>`;
+  const moveCard = (id, on) => { const m = D.moves[id]; return `<button class="mv ${on ? 'on' : ''}" data-act="mv:${id}" aria-pressed="${on}" style="--c:${E(m.el).color}"><b>${E(m.el).icon} ${m.name}</b>${moveInfo(m)}</button>`; };
   const cell = (m) => `<button class="cell ${m.id === pick ? 'on' : ''}" data-act="pick:${m.id}"><img src="${thumb(m.sp, m.shiny)}" alt="">${m.id === active().id ? '🐾' : ''}${m.shiny ? '✨' : ''}${sp(m.sp).name}<small>Lv${m.level}</small></button>`;
   async function hatch(i) {
     if (busy) return; if (S().mons.length >= C.boxMax) return toast('둥지가 가득 찼어요. 친구를 자연으로 보내 자리를 만들어요');
     const m = SV.hatch(i); if (!m) return; busy = true; V.stage(D.areas[S().area]); setMode('none');
     await V.hatch(m.sp, m.star, m.shiny); busy = false; const d = sp(m.sp);
-    dialog(`<h2>${J(d.name, '이/가')} 태어났어요!</h2>${m.shiny ? `<p>${SH} 아주 드문 색이에요! 축하해요!</p>` : ''}<p>${chips(d.els)} ${chipT(d.type)} <b class="stars">${stars(m.star)}</b> Lv${m.level}</p><p>${d.desc}</p>`, [['반가워!', () => { tab = S().eggs.length ? 'eggs' : 'mons'; pick = m.id; panel(); }, 'go']], true);
+    dialog(`<h2>${J(d.name, '이/가')} 태어났어요!</h2>${m.shiny ? `<p>${SH} 아주 드문 색이에요! 축하해요!</p>` : ''}<p>${chips(d.els)} <b class="stars">${stars(m.star)}</b> Lv${m.level}</p><p>${d.desc}</p>`, [['반가워!', () => { tab = S().eggs.length ? 'eggs' : 'mons'; pick = m.id; panel(); }, 'go']], true);
   }
 
   // ---------- 전투 ----------
@@ -158,29 +162,33 @@ NK.UI = (function () {
     V.battle(D.areas[s.area], battle); setMode('battle'); $('sub').hidden = true; $('toast').hidden = true; busy = false;
     sync(); bButtons(); say(enemy.boss ? `수호수 ${J(sp(enemy.sp).name, '과/와')} 겨뤄요!` : `${enemy.shiny ? '✨ 색이 다른 ' : '야생 '}${J(sp(enemy.sp).name, '이/가')} 나타났어요!`);
   }
+  const stOf = (u) => (u.st ? `<span class="chip" style="background:#6b4a4a">${D.effects[u.st.k].icon} ${D.effects[u.st.k].name}</span>` : '') + (u.up > 1.01 ? '⚔️⬆' : u.up < 0.99 ? '⚔️⬇' : '') + (u.dfm > 1.01 ? '🛡️⬆' : u.dfm < 0.99 ? '🛡️⬇' : '');
   const say = (t) => { $('say').textContent = t; };
-  function banner(t, el, big) { const e = $('banner'); e.textContent = t; e.style.background = E(el).color; e.className = big ? 'big' : ''; e.hidden = true; void e.offsetWidth; e.hidden = false; setTimeout(() => { e.hidden = true; }, 1100 / NK.anim.speed); }
+  function banner(t, el, big, foe) { const e = $('banner'); e.textContent = t; e.style.background = E(el).color; e.className = big ? 'big' : foe ? 'foe' : ''; e.hidden = true; void e.offsetWidth; e.hidden = false; setTimeout(() => { e.hidden = true; }, 1100 / NK.anim.speed); }
   function clash(e) { say(`${T(e.a).icon} ${T(e.a).name}  대  ${T(e.b).icon} ${T(e.b).name} — ` + { combo: '합동 공격!', win: '이겼어요!', draw: '비겼어요', lose: '밀렸어요…' }[e.res]); $('say').className = e.res; }
   const bar = (v, m, c) => `<div class="hp ${v / m < 0.3 ? 'low' : ''} ${c || ''}"><i style="width:${Math.max(0, v / m * 100)}%"></i><span>${v} / ${m}</span></div>`;
   function sync(q) {
     const s = battle.S, b = battle.buddy(), v = q || { php: s.player.hp, bhp: b.hp, ehp: s.enemy.hp, bond: s.bond, hearts: s.hearts }, en = s.enemy, know = S().know && S().know[en.sp];
-    $('foe').innerHTML = `<div><b>${s.boss ? '👑 ' : ''}${en.name}</b> ${en.shiny ? SH : ''} Lv${en.level} ${chips(en.els)} ${en.rage ? '😡' : ''}</div>${bar(v.ehp, en.max, 'red')}<small>습관: ${know || s.boss === false && S().area === 0 ? T(battle.habit()).icon + ' ' + T(battle.habit()).name + ' 위주' : '??? (겪어 보며 알아내요)'}<br>약점: ${icons(NK.weakTo(en.els))}</small>`;
-    $('us').innerHTML = `<div class="hearts">${'❤️'.repeat(v.hearts)}${'🖤'.repeat(C.hearts - v.hearts)}</div><div class="u"><b>둥지지기</b>${bar(v.php, s.player.max)}</div><div class="u"><b>${b.name}</b> ${chips(b.els)} ${chipT(b.type)}${bar(v.bhp, b.max)}</div><div class="bond ${v.bond >= 100 ? 'full' : ''}"><i style="width:${v.bond}%"></i><span>유대 ${v.bond}</span></div>`;
+    $('foe').innerHTML = `<div><b>${s.boss ? '👑 ' : ''}${en.name}</b> ${en.shiny ? SH : ''} Lv${en.level} ${chips(en.els)} ${en.rage ? '😡' : ''} ${stOf(en)}</div>${bar(v.ehp, en.max, 'red')}<small>습관: ${know || s.boss === false && S().area === 0 ? T(battle.habit()).icon + ' ' + T(battle.habit()).name + ' 위주' : '??? (겪어 보며 알아내요)'}<br>약점: ${icons(NK.weakTo(en.els))}</small>`;
+    $('us').innerHTML = `<div class="hearts">${'❤️'.repeat(v.hearts)}${'🖤'.repeat(C.hearts - v.hearts)}</div><div class="u"><b>둥지지기</b>${bar(v.php, s.player.max)}</div><div class="u"><b>${b.name}</b> ${chips(b.els)} ${stOf(b)}${bar(v.bhp, b.max)}</div><div class="bond ${v.bond >= 100 ? 'full' : ''}"><i style="width:${v.bond}%"></i><span>유대 ${v.bond}</span></div>`;
   }
   function bButtons() {
     const b = battle, s = b.S, it = s.enemy.stun ? { kind: 'stun' } : s.intent, off = busy;
-    $('intent').textContent = it.kind === 'attack' ? `👀 노리는 상대: ${it.target === 'pair' ? '우리 둘 다' : it.target === 'player' ? '둥지지기' : b.buddy().name}` : it.kind === 'special' ? '⚠️ 큰 공격이 와요! 방어해요!' : it.kind === 'stun' ? '💫 움직이지 못해요! 지금이 기회!' : '🌀 뭔가 준비하려는 것 같아요';
+    $('intent').textContent = it.kind === 'attack' ? `👀 노리는 상대: ${it.target === 'pair' ? '우리 둘 다' : it.target === 'player' ? '둥지지기' : b.buddy().name}` : it.kind === 'special' ? '⚠️ 큰 공격이 와요! 방어해요!' : it.kind === 'stun' ? `${D.effects[s.enemy.stun].icon} 움직이지 못해요! 지금이 기회!` : '🌀 뭔가 준비하려는 것 같아요';
     $('intent').className = it.kind;
-    const ty = (t) => `<button class="ty" data-act="b:attack:${t}" style="background:${T(t).color}" ${off ? 'disabled' : ''}><span>${T(t).icon}</span>${T(t).name}<small>${T(T(t).beats).name}에 강해요</small></button>`;
-    $('acts').innerHTML = `<div class="tys">${['pow', 'tec', 'spd'].map(ty).join('')}</div><div class="subs">` +
-      (s.riding ? btn('b:ult', '🌟 필살기!', 'gold', off) : b.can({ kind: 'ride' }) ? btn('b:ride', '🌟 올라타기!', 'gold', off) : btn('bs:skill', '✨ 특기', '', off)) +
+    // 기술 버튼: 이름, 방식, 남은 횟수, 상대에게 잘 듣는지
+    const me = b.buddy(), out = b.spent();
+    const mvb = (x, i) => { const m = out ? D.moves.struggle : x.m, k = m.pow ? NK.elMul([m.el], s.enemy.els) : 1;
+      return `<button class="ty" data-act="b:move:${i}" style="background:${E(m.el).color}" ${off || !b.can({ kind: 'move', i }) ? 'disabled' : ''}><b>${E(m.el).icon} ${m.name}</b><small>${T(m.type).icon}${T(m.type).name}${m.pow ? k > 1.01 ? ' · 👍약점' : k < 0.99 ? ' · 👎약해요' : '' : ' · ' + { heal: '회복', up: '공격⬆', defUp: '방어⬆', atkDown: '상대 공격⬇', defDown: '상대 방어⬇', sleep: '재우기', poison: '독', para: '마비', burn: '화상', freeze: '얼리기', flinch: '멈추기' }[m.fx]}${m.pp ? ` · ${x.pp}/${m.pp}` : ''}</small></button>`; };
+    $('acts').innerHTML = `<div class="tys">${(out ? me.moves.slice(0, 1) : me.moves).map(mvb).join('')}</div><div class="subs">` +
+      (s.riding ? btn('b:ult', '🌟 필살기!', 'gold', off) : b.can({ kind: 'ride' }) ? btn('b:ride', '🌟 올라타기!', 'gold', off) : '') +
       btn('b:guard', '🛡️ 방어', '', off) + btn('b:item', '🧪 ' + s.potions, '', off || !b.can({ kind: 'item' })) + btn('bs:swap', '🔄 교체', '', off || s.riding || s.swapped || s.team.length < 2) + (s.boss ? '' : btn('b:flee', '🏃', '', off || !b.can({ kind: 'flee' }))) + '</div>';
   }
-  function sub(kind) {
-    const b = battle, s = b.S, KIND = { atk: '강한 공격', heal: '둘 다 회복', stun: '공격하고 멈추게 해요', up: '우리 편 공격력 상승' };
-    const h = kind === 'skill' ? NK.knownSkills(b.buddy().sp, b.buddy().level).map((k, i) => btn('b:skill:' + i, `${k[0]}<small>${KIND[k[1]]} · 유대 ${k[3]}</small>`, 'go', !b.can({ kind: 'skill', i }))).join('')
-      : s.team.map((m, i) => btn('b:swap:' + i, `${m.els.map((x) => E(x).icon).join('')} ${m.name} Lv${m.level}${NK.elMul(m.els, s.enemy.els) > 1.01 ? ' 👍유리' : NK.elMul(m.els, s.enemy.els) < 0.99 ? ' 👎불리' : ''}<small>${T(m.type).icon}${T(m.type).name} · 체력 ${m.hp}/${m.max}</small>`, 'go', !b.can({ kind: 'swap', i }))).join('');
-    $('sub').innerHTML = h + btn('bs:close', '닫기'); $('sub').hidden = false;
+  function sub() {
+    const b = battle, s = b.S;
+    // 장착한 공격 기술 중 가장 잘 듣는 것으로 유리/불리를 알려 줘요
+    const best = (m) => Math.max(...m.moves.filter((x) => x.m.pow).map((x) => NK.elMul([x.m.el], s.enemy.els)));
+    $('sub').innerHTML = s.team.map((m, i) => btn('b:swap:' + i, `${m.els.map((x) => E(x).icon).join('')} ${m.name} Lv${m.level}${best(m) > 1.01 ? ' 👍유리' : best(m) < 0.99 ? ' 👎불리' : ''}<small>${m.st ? D.effects[m.st.k].icon + ' ' : ''}체력 ${m.hp}/${m.max}</small>`, 'go', !b.can({ kind: 'swap', i }))).join('') + btn('bs:close', '닫기'); $('sub').hidden = false;
   }
   async function act(a) {
     if (busy || mode !== 'battle' || !battle.can(a)) return;
@@ -193,7 +201,7 @@ NK.UI = (function () {
   function finish(res) {
     const s = S(), x = bctx; s.active = battle.S.active; if (x.wild) W.removeWild(x.wild); W.setBuddy(active().sp, active().shiny);
     if (res === 'flee') { SV.write(); toField(); return; }
-    if (res === 'lose') { SV.write(); return dialog('<h2>오늘은 여기까지!</h2><p>친구들이 캠프로 데려다줬어요. 잃어버린 것은 없어요.</p><p>상대의 습관을 떠올리고, 속성이 유리한 동료를 데려가 봐요. 캠프 대장간에서 강화도 할 수 있어요.</p>', [['캠프로', () => { W.toCamp(); toField(); }, 'go']]); }
+    if (res === 'lose') { SV.write(); return dialog('<h2>오늘은 여기까지!</h2><p>친구들이 캠프로 데려다줬어요. 잃어버린 것은 없어요.</p><p>👍 표시가 있는 기술을 쓰고, 기술도 바꿔 넣어 봐요. 캠프 대장간에서 강화도 할 수 있어요.</p>', [['캠프로', () => { W.toCamp(); toField(); }, 'go']]); }
     s.know = s.know || {}; s.know[x.enemy.sp] = 1; const r = SV.reward(x.enemy); let extra = '', after = toField;
     if (x.enemy.shiny) extra += SV.addEgg(x.enemy.sp, 2, true) ? '<p>✨🥚 이로치 알을 받았어요!</p>' : '<p>알 가방이 가득 차서 이로치 알은 받지 못했어요.</p>';
     if (x.egg) extra += SV.addEgg(x.egg.sp, x.egg.star) ? '<p>🥚 어미가 마음을 열고 알을 맡겨 줬어요!</p>' : '<p>알 가방이 가득 차서 알은 두고 왔어요.</p>';
@@ -206,7 +214,21 @@ NK.UI = (function () {
       }
     }
     SV.write();
-    dialog(`<h2>${x.enemy.boss ? '수호수가 새근새근 잠들었어요!' : '이겼어요!'}</h2><p>경험치 +${r.exp} · 🪙 +${r.coins}</p>${r.ups.length ? `<p class="up">⬆️ ${r.ups.join(', ')}</p>` : ''}${r.learned.length ? `<p>✨ 새 특기! ${r.learned.join(', ')}</p>` : ''}${extra}`, [['계속하기', after, 'go']]);
+    dialog(`<h2>${x.enemy.boss ? '수호수가 새근새근 잠들었어요!' : '이겼어요!'}</h2><p>경험치 +${r.exp} · 🪙 +${r.coins}</p>${r.ups.length ? `<p class="up">⬆️ ${r.ups.join(', ')}</p>` : ''}${r.learned.length ? `<p>✨ 새 기술! ${r.learned.map((l) => `${sp(l.m.sp).name}: ${E(D.moves[l.id].el).icon}${D.moves[l.id].name}`).join(', ')}</p>` : ''}${extra}`, [['계속하기', () => forget(r.learned.filter((l) => l.full && l.m === active()), after), 'go']]);
+  }
+  // 기술 자리가 꽉 찼을 때: 함께 싸운 동료의 새 기술을 어디에 넣을지 물어봐요
+  function forget(list, done) {
+    if (!list.length) return done();
+    const l = list[0], next = () => { SV.write(); forget(list.slice(1), done); }, nm = D.moves[l.id];
+    dialog(`<h2>${sp(l.m.sp).name}의 새 기술!</h2><div class="mvs">${moveCard(l.id, true)}</div><p>기술은 4개까지 쓸 수 있어요. 무엇과 바꿀까요?</p>`,
+      l.m.moves.map((id, i) => [`${E(D.moves[id].el).icon} ${D.moves[id].name}<small>${T(D.moves[id].type).icon} ${NK.moveText(D.moves[id])}</small>`, () => { l.m.moves[i] = l.id; if (!l.m.moves.some((x) => D.moves[x].pow)) { l.m.moves[i] = id; toast('공격 기술이 하나는 있어야 해요'); return; } next(); toast(`✨ ${J(nm.name, '을/를')} 장착했어요!`); }]).concat([['지금 그대로 둘래요', next, 'go']]));
+  }
+  function toggle(id) {
+    const m = SV.mon(pick); if (mode !== 'panel' || !m) return;
+    const l = NK.movesOf(m), has = l.includes(id), n = has ? l.filter((x) => x !== id) : l.concat(id);
+    if (n.length > 4) return toast('4개까지 쓸 수 있어요. 먼저 하나를 빼요');
+    if (!n.some((x) => D.moves[x].pow)) return toast('공격 기술이 하나는 있어야 해요');
+    m.moves = n; SV.write(); moreOpen = !!($('panel').querySelector('.more') || {}).open || has; const y = $('panel').querySelector('.body').scrollTop; panel(); $('panel').querySelector('.body').scrollTop = y;
   }
 
   // ---------- 입력 연결 ----------
@@ -225,14 +247,15 @@ NK.UI = (function () {
     else if (k === 'hatch') hatch(n);
     else if (k === 'forge') { if (SV.forge(p[1])) { panel(); toast('🔨 더 튼튼해졌어요!'); } } else if (k === 'brew') { SV.brew(); panel(); }
     else if (k === 'go') enter(n);
-    else if (k === 'bs') { if (p[1] === 'close') $('sub').hidden = true; else sub(p[1]); }
-    else if (k === 'b') act(p[1] === 'attack' ? { kind: 'attack', type: p[2] } : { kind: p[1], i: +p[2] });
+    else if (k === 'bs') { if (p[1] === 'close') $('sub').hidden = true; else sub(); }
+    else if (k === 'b') act({ kind: p[1], i: +p[2] });
+    else if (k === 'mv') toggle(p[1]);
   }
   function change() { SV.write(); W.setBuddy(active().sp, active().shiny); panel(); }
   function key(c) {
     if (mode === 'field') { if (c === 'KeyE' || c === 'Space') interact(); else if (c === 'KeyR') ride(); else if (c === 'KeyM' || c === 'Escape') click('menu'); }
     else if (mode === 'panel' && (c === 'Escape' || c === 'KeyM')) click('close');
-    else if (mode === 'battle') { const i = ['Digit1', 'Digit2', 'Digit3'].indexOf(c); if (i >= 0) act({ kind: 'attack', type: ['pow', 'tec', 'spd'][i] }); else if (c === 'Digit4') act({ kind: 'guard' }); }
+    else if (mode === 'battle') { const i = ['Digit1', 'Digit2', 'Digit3', 'Digit4'].indexOf(c); if (i >= 0) act({ kind: 'move', i }); else if (c === 'Digit5') act({ kind: 'guard' }); }
   }
   function init(th) {
     thumb = th;

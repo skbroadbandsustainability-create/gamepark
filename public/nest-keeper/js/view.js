@@ -78,25 +78,61 @@ NK.View = (function () {
     await run(0.3, (k) => ms.forEach((r, i) => { r.position.z = z[i] + Math.sin(k * Math.PI) * s * (big ? 0.9 : 0.4); r.rotation.z = Math.sin(k * 20) * 0.12 * (1 - k); }));
   }
 
+  // 날아가는 기술 연출. kind: ball 구슬 / beam 광선 / wave 물결 / rain 위에서 쏟아짐 / rise 땅에서 솟음 / aura 몸을 감쌈
+  async function cast(from, to, kind, el) {
+    const c = elc(el), p = mid(from), q = mid(to), dir = q.clone().sub(p), side = new THREE.Vector3(-dir.z, 0, dir.x).normalize(), ms = [];
+    const orb = (r, pale) => { const m = M.add(grp, 's', pale ? 0xffffff : c, [p.x, p.y, p.z], r, null, true); ms.push(m); return m; };
+    const spark = (m, n) => { if (Math.random() < 0.6) burst(m.position, c, n || 1, 0.8, 0.6); };
+    if (kind === 'ball') {
+      const m = orb(0.34), core = orb(0.2, true);
+      await run(0.36, (k) => { m.position.copy(p).addScaledVector(dir, k); m.position.y += Math.sin(k * Math.PI) * 0.8; core.position.copy(m.position); core.position.z += 0.2; m.scale.setScalar(0.34 + Math.sin(k * 30) * 0.05); spark(m, 2); });
+    } else if (kind === 'beam') {
+      const l = Array.from({ length: 26 }, (_, i) => orb(0.01, i % 3 === 0));
+      await run(0.6, (k) => l.forEach((m, i) => { const f = i / 25, on = f < k * 2.2 && k < 0.92; m.position.copy(p).addScaledVector(dir, f); m.position.addScaledVector(side, Math.sin(k * 40 + i) * 0.06); m.scale.setScalar(on ? 0.2 + Math.sin(k * 50 + i * 2) * 0.06 : 0.01); }));
+    } else if (kind === 'wave') {
+      const l = Array.from({ length: 15 }, (_, i) => orb(0.01, i % 4 === 0));
+      await run(0.55, (k) => l.forEach((m, i) => { const a = (i % 5 - 2) / 2, f = Math.min(1, Math.max(0, k * 1.4 - Math.floor(i / 5) * 0.16)); m.position.copy(p).addScaledVector(dir, f).addScaledVector(side, a * (0.4 + f * 0.9)); m.position.y += Math.sin(f * 9 + i) * 0.35; m.scale.setScalar(f > 0 && f < 1 ? 0.2 + f * 0.1 : 0.01); }));
+    } else if (kind === 'rain') {
+      const l = Array.from({ length: 16 }, (_, i) => { const m = orb(0.01, i % 4 === 0); m.userData.o = [(Math.random() - 0.5) * 2.6, (Math.random() - 0.5) * 1.4, i / 26]; return m; });
+      await run(0.65, (k) => l.forEach((m) => { const o = m.userData.o, f = Math.min(1, Math.max(0, (k - o[2]) * 2.6)); m.position.set(q.x + o[0], q.y + 4.2 * (1 - f * f), q.z + o[1]); m.scale.set(0.13, f > 0 && f < 1 ? 0.3 : 0.01, 0.13); }));
+    } else if (kind === 'rise') {
+      const l = Array.from({ length: 12 }, (_, i) => { const m = orb(0.01); m.userData.o = [Math.cos(i * 0.52) * (0.4 + (i % 3) * 0.45), Math.sin(i * 0.52) * 0.8, i / 30]; return m; }); shake = Math.max(shake, 0.25);
+      await run(0.6, (k) => l.forEach((m) => { const o = m.userData.o, f = Math.min(1, Math.max(0, (k - o[2]) * 1.7)), h = Math.sin(f * Math.PI); m.position.set(q.x + o[0], h * 0.7, q.z + o[1]); m.scale.set(0.24, 0.02 + h * 0.95, 0.24); }));
+    } else {
+      const l = Array.from({ length: 12 }, () => orb(0.12));
+      await run(0.5, (k) => l.forEach((m, i) => { const a = i * 0.52 + k * 6; m.position.set(p.x + Math.cos(a) * 1.2, 0.2 + k * 2.4, p.z + Math.sin(a) * 0.9); m.scale.setScalar(0.14 * (1 - k * 0.6)); }));
+    }
+    ms.forEach((m) => grp.remove(m));
+  }
+  const ST = { burn: 0xff7a2e, poison: 0xa34fd0, para: 0xffd93d, freeze: 0x8fe3ff, sleep: 0xb9a7ff, flinch: 0xffef6b };
+
   // 이벤트 하나를 화면으로 보여 줘요. ui: { sync(s), say(text), banner(text, cls), clash(e) }
   async function play(e, b, ui) {
     if (e.t === 'msg') { ui.say(e.text); await run(0.75); }
     else if (e.t === 'clash') { ui.clash(e); await run(0.75); }
     else if (e.t === 'hit') {
-      const back = await lunge(e.from, e.to, e.big), at = mid(e.to);
+      // 몸으로 부딪치는 기술이 아니면 제자리에서 쏴요
+      const far = e.anim && e.anim !== 'melee' && !e.ult; let back = () => Promise.resolve();
+      if (far) { if (!e.quick) await cast(e.from, e.to, e.anim, e.el); } else back = await lunge(e.from, e.to, e.big);
+      const at = mid(e.to); if (e.quick) at.add(new THREE.Vector3((Math.random() - 0.5) * 1.2, (Math.random() - 0.5) * 0.8, 0));
       burst(at, elc(e.el), e.ult ? 60 : e.big ? 28 : 12, e.ult ? 8 : e.big ? 5 : 3); shake = Math.max(shake, e.ult ? 0.7 : e.big ? 0.35 : 0.13);
       float('-' + e.dmg, at, (e.to === 'enemy' ? 'foe' : 'us') + (e.big || e.combo ? ' big' : ''));
       if (e.eff > 1) float('약점이에요!', at.clone().add(new THREE.Vector3(0, 0.9, 0)), 'eff'); else if (e.eff < 1) float('효과가 적어요', at.clone().add(new THREE.Vector3(0, 0.9, 0)), 'eff low');
+      if (e.crit) float('급소에 맞았어요!', at.clone().add(new THREE.Vector3(0, 1.5, 0)), 'eff');
       ui.sync(e.s);
       await Promise.all([back(), recoil(e.to, e.big)]);
       if (e.s.ehp <= 0 || e.to !== 'enemy') Object.keys(A).forEach((k) => home(k));
-    } else if (e.t === 'skill') { ui.banner(e.name, e.el); burst(mid('buddy'), elc(e.el), 16, 2.5, 2); await run(0.65); }
-    else if (e.t === 'heal') { ['player', 'buddy'].forEach((w) => burst(mid(w), 0x7dff9a, 14, 1.6, 2.5)); ui.sync(e.s); await run(0.55); }
-    else if (e.t === 'buff') { ['player', 'buddy'].forEach((w) => burst(mid(w), 0xffb84d, 14, 1.6, 2.5)); await run(0.4); }
+    } else if (e.t === 'move') { ui.banner(e.name, e.el, false, e.who === 'enemy'); burst(mid(e.who), elc(e.el), 10, 2, 2); if (e.anim === 'aura') await cast(e.who, e.who, 'aura', e.el); else if (e.anim) await cast(e.who, e.who === 'enemy' ? 'buddy' : 'enemy', e.anim, e.el); else await run(0.45); }
+    else if (e.t === 'miss') { if (e.anim && e.anim !== 'melee') await cast(e.from, e.to, e.anim, e.el); else { const back = await lunge(e.from, e.to); await back(); } float('빗나갔어요!', mid(e.to), 'eff low'); await run(0.35); }
+    else if (e.t === 'status') { burst(mid(e.who), ST[e.k], 20, 2.2, 1.6); await run(0.25); }
+    else if (e.t === 'debuff') { burst(mid(e.who), 0x7a8bd8, 14, 1.6, 0.3); await run(0.25); }
+    else if (e.t === 'drain') { burst(mid(e.who), 0x7dff9a, 12, 1.4, 2); ui.sync(e.s); await run(0.25); }
+    else if (e.t === 'dot') { const at = mid(e.who); burst(at, ST[e.k], 14, 1.8, 1.6); float('-' + e.dmg, at, e.who === 'enemy' ? 'foe' : 'us'); ui.sync(e.s); await run(0.5); }
+    else if (e.t === 'heal') { (e.foe ? ['enemy'] : ['player', 'buddy']).forEach((w) => burst(mid(w), 0x7dff9a, 14, 1.6, 2.5)); ui.sync(e.s); await run(0.55); }
+    else if (e.t === 'buff') { (e.foe ? ['enemy'] : ['player', 'buddy']).forEach((w) => burst(mid(w), 0xffb84d, 14, 1.6, 2.5)); await run(0.4); }
     else if (e.t === 'guard') { ui.say('방어 자세를 취했어요!'); ['player', 'buddy'].forEach((w) => burst(mid(w), 0x9fd0ff, 10, 1.5)); await run(0.4); }
-    else if (e.t === 'stun') { burst(mid('enemy'), 0xffef6b, 18, 2, 2); await run(0.3); }
     else if (e.t === 'charge') { burst(mid('enemy'), 0xff5f57, 24, 2.5, 2); shake = 0.2; await run(0.3); }
-    else if (e.t === 'special') { ui.banner('큰 공격!', e.el); burst(mid('enemy'), elc(e.el), 34, 4, 2); shake = 0.4; await run(0.6); }
+    else if (e.t === 'special') { ui.banner(e.name, e.el, false, true); burst(mid('enemy'), elc(e.el), 34, 4, 2); shake = 0.4; await run(0.6); }
     else if (e.t === 'rage') { burst(mid('enemy'), 0xff3d3d, 30, 4, 2); shake = 0.3; await run(0.3); }
     else if (e.t === 'mount') { ride = true; home('player'); home('buddy'); burst(mid('buddy'), 0xffe07a, 40, 4, 2); ui.sync(e.s); ui.banner('함께 가자!', b.buddy().el); await run(0.8); }
     else if (e.t === 'dismount') { ride = false; home('player'); home('buddy'); ui.sync(e.s); await run(0.25); }

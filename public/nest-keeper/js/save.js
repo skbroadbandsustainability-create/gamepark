@@ -88,10 +88,11 @@ NK.save = (function () {
     const pu = gainExp(S.player, exp);
     if (pu) out.ups.push('둥지지기 Lv' + S.player.level);
     party().forEach((m, i) => {
-      const before = NK.knownSkills(m.sp, m.level).length;
+      const before = NK.learned(m.sp, m.level).length; m.moves = NK.movesOf(m);
       if (gainExp(m, exp * (i === S.active ? 1 : X.bench))) {
         out.ups.push(D.species[m.sp].name + ' Lv' + m.level);
-        NK.knownSkills(m.sp, m.level).slice(before).forEach((s) => out.learned.push(D.species[m.sp].name + ': ' + s[0]));
+        // 자리가 있으면 바로 장착하고, 없으면 화면에서 물어봐요
+        NK.learned(m.sp, m.level).slice(before).forEach((id) => { const full = m.moves.length >= 4; if (!full) m.moves.push(id); out.learned.push({ m, id, full }); });
       }
     });
     write();
